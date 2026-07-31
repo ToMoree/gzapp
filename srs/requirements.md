@@ -1,7 +1,7 @@
 # 产品需求
 
 状态：MVP 范围已确认，交互细节讨论中
-版本：0.2
+版本：0.3
 更新日期：2026-07-31
 
 ## 1. 优先级定义
@@ -31,8 +31,8 @@
 - 用户可以为 Pattern 输入名称；
 - 名称是 MVP 唯一需要用户填写的 Pattern 元信息；
 - 系统在首次保存时自动记录创建日期，用户无需且不能手动填写；
-- 系统为新 Pattern 创建独立的草稿记录；
-- 未完成的 Pattern 草稿可以保存，但不能用于发起 Project；
+- 仅填写名称、没有至少一个 Round 和非空 Step 时，系统不得保存 Pattern；
+- 已达到最低保存条件但未通过完整有效性校验的 Pattern 可以保存为草稿，且不能用于发起 Project；
 - Pattern 满足有效性校验后可用于发起 Project；
 - 未填写名称时，系统不得静默创建无法识别的 Pattern。
 
@@ -96,6 +96,7 @@
 - 删除 Pattern 前必须要求确认；
 - 正在被 Active Project 使用的 Pattern 不得在未说明影响的情况下删除；
 - 对 Pattern 的后续修改不得改变已开始 Project 中保存的 Pattern 快照和进度位置。
+- Active Project 仍引用某图片资源时，编辑或删除 Pattern 不得删除该底层图片资源。
 
 ### FR-006 开始 Project
 
@@ -104,7 +105,7 @@
 
 验收标准：
 
-- Project 创建时保存当时的 Pattern 可执行结构和图片引用快照；
+- Project 创建时将当时的 Pattern 可执行结构和稳定图片资源引用保存为单个不可变 JSON 快照；
 - 新 Project 的初始位置为第一个 Round、第一个 Step、第 1 次重复；
 - 同一时间最多存在一个 Active Project；
 - 已有 Active Project 时，系统不得静默覆盖其进度；
@@ -244,7 +245,7 @@
 ## 5. 业务规则
 
 - BR-001：一个 Pattern 可以被多个先后创建的 Project 使用，但 MVP 同时只能有一个 Active Project。
-- BR-002：Project 使用创建时的 Pattern 可执行结构和图片引用快照，后续编辑 Pattern 不影响该 Project。
+- BR-002：Project 使用创建时生成的单个不可变 JSON 快照，其中包含 Pattern 可执行结构和稳定图片资源引用；后续编辑 Pattern 不影响该 Project。
 - BR-003：当前重复次数的含义是“用户现在需要执行第几次”，取值范围为 1 到总重复次数。
 - BR-004：Pattern 原文、结构化执行数据和 Project 进度分别保存。
 - BR-005：系统只处理结构和顺序，不对用户输入的钩织内容正确性作出保证。
@@ -268,6 +269,9 @@
 - 图片参考卡片为 P1，可在首个核心原型完成后实现；
 - Pattern 名称是唯一需要用户填写的元信息，创建日期由系统自动生成；
 - MVP 仅支持图片参考卡片，不支持 PDF。
+- Project 快照使用单个不可变 JSON 文档；
+- 不允许保存只有名称、没有 Round 和非空 Step 的 Pattern；
+- Project 复用稳定的本地图片资源引用，不重复复制图片文件，并保护 Active Project 仍在使用的资源。
 
 ## 8. 技术设计阶段待定
 
