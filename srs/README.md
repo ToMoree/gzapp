@@ -17,10 +17,10 @@ This directory is the project's source of truth for product and engineering deci
 
 | Document | Status |
 | --- | --- |
-| `product.md` | MVP definition accepted, v0.4 |
-| `requirements.md` | MVP scope accepted, v0.3 |
+| `product.md` | MVP definition accepted, v0.6 |
+| `requirements.md` | MVP scope accepted, v0.5 |
 | `user_flows.md` | MVP UX accepted, v0.3 |
-| `architecture.md` | Not started |
+| `architecture.md` | MVP technical baseline accepted, v0.2 |
 | `data_model.md` | Core MVP decisions accepted, v0.2 |
 | `coding_rules.md` | Not started |
 | `testing.md` | Not started |

@@ -1,6 +1,153 @@
-# Architecture
+# 系统架构
 
-Status: Not started
+状态：MVP 技术基线已确认，模块细节待迭代
+版本：0.2
+更新日期：2026-07-31
 
-This document will define the technical stack, system boundaries, module responsibilities, data flow, integrations, deployment model, and known technical risks after the product scope is established.
+## 1. 架构目标
 
+架构必须支持：
+
+- Android 单平台首发；
+- Pattern 创建、Project 执行、保存和恢复全程离线可用；
+- QML 界面与 C++ 业务逻辑分离；
+- SQLite 事务满足进度更新和 Project 删除的原子性要求；
+- Project 使用不可变 JSON 快照，不受后续 Pattern 编辑影响；
+- 桌面端可以快速构建和运行，用于开发调试，但不是 MVP 交付平台；
+- 发布产物满足 Qt LGPL 及所用第三方组件的许可证义务。
+
+## 2. 已确认技术栈
+
+- UI：Qt Quick / QML；
+- 核心语言：C++20；
+- Qt：Qt 6.10.3；
+- 本地数据库：SQLite 3，通过 Qt SQL 的 `QSQLITE` 驱动访问；
+- 构建系统：CMake；
+- 构建执行器：Ninja；
+- 首发目标：Android；
+- 辅助目标：Windows、Linux 或 macOS 桌面构建，仅用于开发调试；
+- 发布许可策略：按 LGPL 要求合规发布。
+
+Android 工具链基线：
+
+- 最低运行版本：Android 9，API 28；
+- 目标版本：Android 16，API 36；
+- Android NDK：r27c（27.2.12479018）；
+- JDK：17；
+- Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的精确版本在项目初始化时依据 Qt 6.10.3 官方支持矩阵锁定，并记录在构建配置中。
+
+## 3. 系统边界
+
+MVP 是无账号、无服务端、无云同步的单机应用。运行时数据只存在于 App 私有本地存储：
+
+- SQLite 保存 Pattern、结构化步骤、Project、进度、图片元数据和模式版本；
+- App 私有文件目录保存导入的图片及缩略图；
+- Android 系统能力只负责图片选择、应用生命周期和文件访问等平台集成；
+- QML 不直接访问数据库、文件系统或 Android 平台 API。
+
+## 4. 分层与依赖方向
+
+```text
+QML 页面与可复用组件
+          ↓
+C++ ViewModel / QAbstractListModel
+          ↓
+C++ 应用服务与领域模型
+          ↓
+Repository 接口与 SQLite 实现
+          ↓
+SQLite 数据库与 App 私有图片目录
+```
+
+依赖只允许自上而下调用；状态变化通过明确的返回值、Qt 属性和信号反馈到界面。
+
+### 4.1 表现层
+
+- QML 负责布局、视觉状态、动画、导航和用户输入；
+- ViewModel 使用 `QObject`、`Q_PROPERTY`、信号和可调用方法向 QML 暴露状态与操作；
+- 列表数据使用 `QAbstractListModel` 或其明确封装；
+- C++ 类型注册到 QML 类型系统，不把 context property 作为默认集成方式；
+- QML 不包含 SQL、持久化事务或 Project 推进算法。
+
+### 4.2 应用与领域层
+
+- Pattern 服务负责创建、校验、编辑和删除；
+- 文字解析服务只识别结构，不理解钩织语义；
+- Project 服务负责创建快照、推进、回退、完成、放弃和恢复；
+- 进度位置计算使用可独立测试的 C++ 领域逻辑；
+- 应用服务定义事务边界，并将保存失败明确返回表现层。
+
+### 4.3 基础设施层
+
+- Repository 封装全部 SQL 和对象映射；
+- 数据库迁移由应用启动过程统一执行，不允许散落在界面代码中；
+- Android 图片选择和生命周期适配通过独立平台接口封装；
+- 图片导入后复制到 App 私有目录，业务层只持有稳定资源键。
+
+## 5. 数据持久化
+
+- SQLite 数据库文件位于 App 私有数据目录；
+- 启用外键约束，并用显式 schema 版本管理迁移；
+- `patternSnapshot` 以带 `schemaVersion` 的 JSON 文本保存；
+- Pattern 和 Active Project 通过稳定资源键共享图片文件，不为 Project 重复复制文件；
+- 资源清理必须先确认 Pattern 和 Active Project 均不再引用目标图片；
+- 推进、回退及其 `updatedAt` 更新在同一事务中提交；
+- 完成或放弃 Project 时，Project、快照和进度在同一事务中删除；
+- SQL 使用参数绑定，业务代码不拼接用户输入形成查询；
+- 数据库连接由基础设施层管理，并遵守 Qt SQL 的线程归属规则。
+
+## 6. 运行时状态与生命周期
+
+- SQLite 中最后一次成功提交的位置是进度的唯一事实来源；
+- 界面只在事务成功后切换到新位置；
+- App 进入后台或被终止不能成为唯一保存时机，每次推进和回退时即保存；
+- 启动时先读取 Active Project，再决定进入制作页或首页；
+- 数据读取或迁移失败时停止写入并显示错误，不自动重置数据库。
+
+## 7. 构建与交付
+
+- 根项目使用 CMake 管理 C++、QML 模块、资源、测试和平台配置；
+- Ninja 作为本地和持续集成环境的默认构建执行器；
+- Android 构建是发布质量门禁的必测目标；
+- 桌面构建用于缩短界面和领域逻辑调试周期，不作为 Android 行为验证的替代；
+- Android 特有能力必须在真机或模拟器上验证。
+
+### 7.1 Qt 版本维护策略
+
+- MVP 开发基线固定为稳定版 Qt 6.10.3；
+- 6.10.3 不是 LTS，项目不能假设该分支持续获得常规补丁；
+- 不使用 Qt Beta、RC 或其他预发布版本生成正式发布包；
+- Qt 6.12 稳定版发布后，在首个正式版本发布前评估升级；
+- LGPL 发布策略下，即使迁移到 LTS 分支，也必须持续评估公开补丁、安全修复和后续稳定版本，不能依赖商业 LTS 更新；
+- Qt 升级必须通过完整的桌面自动化检查和 Android 真机或模拟器回归测试。
+
+## 8. LGPL 发布约束
+
+项目选择 LGPL 合规发布，但本节不是法律意见。每次发布前必须完成许可证审查，至少包括：
+
+- 仅使用与既定发布方式兼容的 Qt 模块和第三方组件，避免无意引入 GPL-only 模块；
+- 采用符合 LGPL 要求的链接与分发方式，不对 Qt 库进行不必要的私有修改；
+- 随产品提供适用的许可证文本、版权声明和显著的 Qt 使用说明；
+- 提供所用 Qt 库准确版本的对应源代码或合规获取方式，并保留构建版本记录；
+- 不通过最终用户协议或技术措施禁止 LGPL 所允许的调试、替换或重新链接权利；
+- 检查应用商店条款、签名安装流程和重新链接所需材料是否满足实际合规要求；
+- 维护第三方软件清单，并在发布检查中验证各自许可证义务。
+
+若某次发布无法确认满足 LGPL，必须在发布前改用合适的商业许可或调整依赖与分发方式。
+
+## 9. 主要技术风险
+
+- QML 风格控件不等同于原生 Android 控件，需要在真机验证字体、键盘、返回手势和可访问性；
+- Android 图片选择器返回的 URI 不能作为永久业务引用，必须复制到 App 私有目录；
+- 主线程执行大图处理或较重数据库操作可能造成卡顿，耗时工作需要移出 UI 线程；
+- SQLite 连接具有线程归属，跨线程复用连接会产生错误；
+- 桌面调试无法覆盖 Android 生命周期、权限、存储和打包差异；
+- Qt 开源模块范围、应用商店条款或发布配置变化可能影响 LGPL 合规方案。
+
+## 10. 后续待定
+
+- Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
+- SQLite 表结构、索引、迁移编号和备份策略；
+- ViewModel、应用服务与 Repository 的具体类边界；
+- 日志、崩溃诊断和本地数据导出策略；
+- 持续集成环境及 Android 签名发布流程。
