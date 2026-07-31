@@ -17,9 +17,9 @@ This directory is the project's source of truth for product and engineering deci
 
 | Document | Status |
 | --- | --- |
-| `product.md` | MVP definition accepted, v0.2 |
-| `requirements.md` | Draft v0.1, pending review |
-| `user_flows.md` | Draft, pending discussion |
+| `product.md` | MVP definition accepted, v0.3 |
+| `requirements.md` | MVP scope accepted, v0.2 |
+| `user_flows.md` | MVP UX accepted, v0.2 |
 | `architecture.md` | Not started |
 | `data_model.md` | Not started |
 | `coding_rules.md` | Not started |
