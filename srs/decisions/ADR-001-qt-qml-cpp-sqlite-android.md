@@ -14,6 +14,7 @@ MVP 是离线优先的手机 App，需要实现结构化 Pattern 编辑、单个
 - 使用 C++20 实现 ViewModel、应用服务、领域逻辑和基础设施；
 - 使用 SQLite 3 持久化业务数据，并通过 Qt SQL `QSQLITE` 驱动访问；
 - 使用 CMake 管理项目，Ninja 作为默认构建执行器；
+- Windows 桌面调试使用 MSVC 2022 x64，Android 构建使用 NDK Clang，不使用 MinGW；
 - Android 是唯一首发交付平台；
 - 桌面目标仅用于开发调试，不代表产品支持范围；
 - 按 LGPL 要求规划依赖、链接、声明、源代码提供和重新链接能力，并在每次发布前执行许可证审查。

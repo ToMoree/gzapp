@@ -1,7 +1,7 @@
 # 系统架构
 
 状态：MVP 技术基线已确认，模块细节待迭代
-版本：0.2
+版本：0.3
 更新日期：2026-07-31
 
 ## 1. 架构目标
@@ -24,6 +24,8 @@
 - 本地数据库：SQLite 3，通过 Qt SQL 的 `QSQLITE` 驱动访问；
 - 构建系统：CMake；
 - 构建执行器：Ninja；
+- Windows 桌面调试工具链：MSVC 2022 x64，不使用 MinGW；
+- Android 编译器：NDK r27c 提供的 Clang；
 - 首发目标：Android；
 - 辅助目标：Windows、Linux 或 macOS 桌面构建，仅用于开发调试；
 - 发布许可策略：按 LGPL 要求合规发布。
@@ -88,6 +90,9 @@ SQLite 数据库与 App 私有图片目录
 
 - SQLite 数据库文件位于 App 私有数据目录；
 - 启用外键约束，并用显式 schema 版本管理迁移；
+- Pattern、Round、Step 和图片卡片使用规范化关系表保存，便于独立编辑和排序；
+- Active Project 使用单行表保存进度和不可变 JSON 快照，并由数据库约束保证最多一行；
+- Active Project 与图片资源之间使用独立引用表，保证删除 Pattern 后仍可保护 Project 所需图片；
 - `patternSnapshot` 以带 `schemaVersion` 的 JSON 文本保存；
 - Pattern 和 Active Project 通过稳定资源键共享图片文件，不为 Project 重复复制文件；
 - 资源清理必须先确认 Pattern 和 Active Project 均不再引用目标图片；
@@ -147,7 +152,7 @@ SQLite 数据库与 App 私有图片目录
 ## 10. 后续待定
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
-- SQLite 表结构、索引、迁移编号和备份策略；
+- SQLite 备份与损坏恢复策略；
 - ViewModel、应用服务与 Repository 的具体类边界；
 - 日志、崩溃诊断和本地数据导出策略；
 - 持续集成环境及 Android 签名发布流程。

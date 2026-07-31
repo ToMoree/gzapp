@@ -1,7 +1,7 @@
 # 产品需求
 
 状态：MVP 范围已确认，交互细节讨论中
-版本：0.5
+版本：0.6
 更新日期：2026-07-31
 
 ## 1. 优先级定义
@@ -110,6 +110,8 @@
 - 同一时间最多存在一个 Active Project；
 - 已有 Active Project 时，系统不得静默覆盖其进度；
 - 用户必须先选择继续、完成或放弃现有 Project，才能开始另一个 Project。
+- Active Project 不允许更换 Pattern，也不允许从来源 Pattern 重新载入内容；
+- 用户要使用修改后的 Pattern 时，必须先放弃当前 Project，再从修改后的 Pattern 创建新 Project。
 
 ### FR-007 展示当前制作位置
 
@@ -258,6 +260,7 @@
 - BR-003：当前重复次数的含义是“用户现在需要执行第几次”，取值范围为 1 到总重复次数。
 - BR-004：Pattern 原文、结构化执行数据和 Project 进度分别保存。
 - BR-005：系统只处理结构和顺序，不对用户输入的钩织内容正确性作出保证。
+- BR-006：Active Project 的 Pattern 快照一经创建即不可替换或刷新，来源 Pattern 只用于追溯。
 
 ## 6. MVP 范围外
 
@@ -281,9 +284,11 @@
 - Project 快照使用单个不可变 JSON 文档；
 - 不允许保存只有名称、没有 Round 和非空 Step 的 Pattern；
 - Project 复用稳定的本地图片资源引用，不重复复制图片文件，并保护 Active Project 仍在使用的资源。
+- Active Project 不允许更换或重新载入 Pattern；使用修改后的 Pattern 必须创建新 Project。
 - 技术基线为 Qt 6.10.3、QML、C++20、SQLite 3、CMake 和 Ninja；
 - Android 单平台首发，桌面端仅用于开发调试；
 - 最低支持 Android 9（API 28），目标 Android 16（API 36），使用 NDK r27c 和 JDK 17；
+- Windows 桌面调试构建使用 MSVC 2022 x64，不使用 MinGW；Android 构建仍使用 NDK Clang；
 - 按 LGPL 要求规划并审查发布产物。
 
 ## 8. 技术设计阶段待定

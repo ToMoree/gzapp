@@ -1,7 +1,7 @@
 # 数据模型
 
-状态：MVP 核心数据决策与 SQLite 方向已确认，表结构待设计
-版本：0.2
+状态：MVP SQLite 表结构已确认，迁移实现待开发
+版本：0.3
 更新日期：2026-07-31
 
 ## 1. 建模目标
@@ -87,6 +87,8 @@ MVP 不包含 PDF、远程 URL、OCR 结果或图片语义解析字段。
 
 Project 的存在即表示它是 Active Project，不额外持久化 `completed` 或 `abandoned` 状态。
 
+Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只记录来源，不参与运行时内容读取。
+
 ## 3. 进度不变量
 
 - 内部索引可以从 0 开始，界面展示的 Round、Step 和 Repeat 从 1 开始；
@@ -124,25 +126,216 @@ Project 的存在即表示它是 Active Project，不额外持久化 `completed`
 - 仅当 Pattern 和 Active Project 均不再引用某图片资源时，系统才可以删除底层文件及其缩略图；
 - 图片引用更新与资源清理必须避免产生失效引用或误删仍在使用的文件。
 
-## 7. 关系
+## 7. SQLite 物理表设计
+
+MVP 使用 schema version 1。所有业务标识使用由 C++ 生成的不透明 UUID 文本；时间使用 UTC Unix epoch 毫秒并保存为 SQLite `INTEGER`。表使用 SQLite `STRICT` 模式。
+
+### 7.1 `patterns`
+
+保存 Pattern 元信息，不保存 Project 进度。
+
+```sql
+CREATE TABLE patterns (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL CHECK (trim(name) <> ''),
+    status      TEXT NOT NULL CHECK (status IN ('draft', 'ready')),
+    raw_text    TEXT,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL CHECK (updated_at >= created_at)
+) STRICT;
+```
+
+### 7.2 `rounds`
+
+```sql
+CREATE TABLE rounds (
+    id           TEXT PRIMARY KEY,
+    pattern_id   TEXT NOT NULL REFERENCES patterns(id) ON DELETE CASCADE,
+    label        TEXT NOT NULL DEFAULT '',
+    sort_order   INTEGER NOT NULL CHECK (sort_order >= 0),
+    source_text  TEXT NOT NULL DEFAULT '',
+    UNIQUE (pattern_id, sort_order)
+) STRICT;
+```
+
+### 7.3 `steps`
+
+```sql
+CREATE TABLE steps (
+    id            TEXT PRIMARY KEY,
+    round_id      TEXT NOT NULL REFERENCES rounds(id) ON DELETE CASCADE,
+    instruction   TEXT NOT NULL DEFAULT '',
+    sort_order    INTEGER NOT NULL CHECK (sort_order >= 0),
+    repeat_total  INTEGER NOT NULL DEFAULT 1 CHECK (repeat_total >= 1),
+    UNIQUE (round_id, sort_order)
+) STRICT;
+```
+
+`draft` 可以包含尚未填写的 Round 标题或 Step；数据库保留这些占位内容。应用层仍必须保证整个 Pattern 至少存在一个动作文字非空的 Step 才能保存，并在标记为 `ready` 前验证所有可执行 Round 和 Step。
+
+### 7.4 `image_assets`
+
+保存 App 私有目录中图片文件的稳定资源记录。路径必须是相对于受控资源根目录的相对路径，不能保存外部选择器返回的临时 URI。
+
+```sql
+CREATE TABLE image_assets (
+    asset_key                TEXT PRIMARY KEY,
+    relative_path            TEXT NOT NULL UNIQUE,
+    thumbnail_relative_path  TEXT,
+    mime_type                TEXT NOT NULL,
+    byte_size                INTEGER NOT NULL CHECK (byte_size >= 0),
+    width                     INTEGER NOT NULL CHECK (width > 0),
+    height                    INTEGER NOT NULL CHECK (height > 0),
+    created_at                INTEGER NOT NULL
+) STRICT;
+```
+
+### 7.5 `pattern_image_cards`
+
+Pattern 与图片资源的有序关联。删除 Pattern 时只级联删除卡片关联，不直接删除底层图片文件。
+
+```sql
+CREATE TABLE pattern_image_cards (
+    id          TEXT PRIMARY KEY,
+    pattern_id  TEXT NOT NULL REFERENCES patterns(id) ON DELETE CASCADE,
+    asset_key   TEXT NOT NULL REFERENCES image_assets(asset_key) ON DELETE RESTRICT,
+    sort_order  INTEGER NOT NULL CHECK (sort_order >= 0),
+    created_at  INTEGER NOT NULL,
+    UNIQUE (pattern_id, sort_order),
+    UNIQUE (pattern_id, asset_key)
+) STRICT;
+```
+
+### 7.6 `active_project`
+
+MVP 只允许一行。固定的 `singleton_key = 1` 由主键和检查约束共同保证。`source_pattern_id` 故意不设外键：即使来源 Pattern 被删除，Project 仍保留来源标识并完全依赖快照运行。
+
+```sql
+CREATE TABLE active_project (
+    singleton_key         INTEGER PRIMARY KEY CHECK (singleton_key = 1),
+    id                    TEXT NOT NULL UNIQUE,
+    source_pattern_id     TEXT NOT NULL,
+    pattern_snapshot_json TEXT NOT NULL CHECK (trim(pattern_snapshot_json) <> ''),
+    current_round_index   INTEGER NOT NULL CHECK (current_round_index >= 0),
+    current_step_index    INTEGER NOT NULL CHECK (current_step_index >= 0),
+    current_repeat        INTEGER NOT NULL CHECK (current_repeat >= 1),
+    created_at            INTEGER NOT NULL,
+    updated_at            INTEGER NOT NULL CHECK (updated_at >= created_at)
+) STRICT;
+```
+
+数据库只能约束索引非负；当前位置是否落在快照范围内，由 C++ 领域校验器在读取和写入时验证。
+
+### 7.7 `active_project_asset_refs`
+
+该表是 Project 图片资源的生命周期保护索引。其资源集合必须与 `pattern_snapshot_json` 中的 `assetKey` 集合一致，并在创建 Project 的同一事务中写入。
+
+```sql
+CREATE TABLE active_project_asset_refs (
+    active_project_id  TEXT NOT NULL REFERENCES active_project(id) ON DELETE CASCADE,
+    asset_key          TEXT NOT NULL REFERENCES image_assets(asset_key) ON DELETE RESTRICT,
+    PRIMARY KEY (active_project_id, asset_key)
+) STRICT;
+```
+
+## 8. 索引
+
+主键、`UNIQUE` 约束已覆盖按父实体和顺序查找的主要路径。额外创建：
+
+```sql
+CREATE INDEX idx_patterns_updated_at
+    ON patterns(updated_at DESC);
+
+CREATE INDEX idx_pattern_image_cards_asset_key
+    ON pattern_image_cards(asset_key);
+
+CREATE INDEX idx_active_project_asset_refs_asset_key
+    ON active_project_asset_refs(asset_key);
+```
+
+后两个索引用于快速判断图片资源是否仍被 Pattern 或 Active Project 引用。
+
+## 9. Project 快照格式
+
+`pattern_snapshot_json` 至少包含：
+
+```json
+{
+  "schemaVersion": 1,
+  "pattern": {
+    "id": "source-pattern-id",
+    "name": "Pattern name",
+    "rounds": [
+      {
+        "id": "round-id",
+        "label": "R1",
+        "steps": [
+          {
+            "id": "step-id",
+            "instruction": "原始动作文字",
+            "repeatTotal": 1
+          }
+        ]
+      }
+    ],
+    "imageCards": [
+      {
+        "id": "card-id",
+        "assetKey": "asset-key"
+      }
+    ]
+  }
+}
+```
+
+- 数组顺序就是执行或展示顺序，快照内不重复保存 `sort_order`；
+- 快照创建后不可更新；只有 `active_project` 的进度和 `updated_at` 可以变化；
+- App 必须拒绝无法识别的 `schemaVersion`，不得猜测或重置进度；
+- 快照升级使用显式迁移器，并保留迁移前数据直到新数据完整验证成功。
+
+## 10. 事务边界
+
+- 保存 Pattern：`patterns`、`rounds`、`steps` 和 `pattern_image_cards` 在同一事务中写入；应用层在提交前验证最低保存条件和 `ready` 条件；
+- 创建 Project：插入 `active_project` 和全部 `active_project_asset_refs`，必须在同一事务中完成；
+- 推进或回退：当前位置三个字段和 `updated_at` 在同一事务中更新；
+- 完成或放弃：删除 `active_project`，由外键级联删除资源保护引用；
+- 删除 Pattern：删除 Pattern 及其结构和卡片关联，但不触碰 Active Project 快照；
+- 图片回收：仅选择两张引用表均未引用的 `image_assets`。先尝试删除底层文件，文件已删除或原本不存在后，再删除资源记录；失败时保留记录供下次重试；
+- 图片导入：先写入临时文件，完成解码和元数据校验后移动到受控路径，再在事务中创建资源和卡片关联；失败时清理临时文件。
+
+## 11. 数据库初始化与迁移
+
+- 每个 SQLite 连接建立后立即执行 `PRAGMA foreign_keys = ON`；
+- 使用 `PRAGMA user_version` 保存数据库 schema 版本，初始值为 `1`；
+- 迁移必须按版本逐级执行，并置于显式事务中；
+- 迁移失败时回滚并停止业务写入，不得自动删除或重建用户数据库；
+- SQL 迁移脚本作为应用资源随版本管理，已发布迁移不得原地修改；
+- 数据库打开后执行最小完整性检查，包括 schema 版本、Active Project 单行约束和 Project 进度范围校验。
+
+## 12. 关系
 
 ```text
 Pattern 1 ──── N Round 1 ──── N Step
-Pattern 1 ──── N ImageCard
-Pattern 1 ──── N Project（历史上可有多个，但 MVP 同时只保留一个 Active Project）
-Project 1 ──── 1 PatternSnapshot（单个不可变 JSON 文档）
-Project 1 ──── 1 Progress（当前 Round、Step、Repeat）
+Pattern 1 ──── N PatternImageCard N ──── 1 ImageAsset
+ActiveProject 1 ──── 1 PatternSnapshot（不可变 JSON）
+ActiveProject 1 ──── N ActiveProjectAssetRef N ──── 1 ImageAsset
 ```
 
-## 8. 已确认的数据决策
+Pattern 与 Active Project 只有逻辑上的来源关系，不设数据库外键。
+
+## 13. 已确认的数据决策
 
 - DM-001：MVP 的 `patternSnapshot` 使用单个不可变 JSON 文档，不拆分 SnapshotRound 或 SnapshotStep；
 - DM-002：不允许保存只有名称而没有 Round 和非空 Step 的 Pattern；
-- DM-003：Project 快照保存稳定的图片资源引用，不重复复制图片文件；Active Project 引用的资源必须受到生命周期保护。
+- DM-003：Project 快照保存稳定的图片资源引用，不重复复制图片文件；Active Project 引用的资源必须受到生命周期保护；
+- DM-004：Active Project 不允许更换或重新载入 Pattern；
+- DM-005：Pattern 结构使用规范化关系表，Active Project 使用单行进度加不可变 JSON 快照；
+- DM-006：使用 `active_project_asset_refs` 保护快照引用的图片资源；
+- DM-007：时间统一保存为 UTC Unix epoch 毫秒，数据库版本使用 `PRAGMA user_version`。
 
-## 9. 存储实现待定
+## 14. 存储实现待定
 
-- SQLite 表结构、索引和迁移方案；
-- JSON 快照的版本字段和未来迁移策略；
-- 图片资源引用计数、可达性扫描或其他安全清理机制的具体实现；
-- 创建日期使用的本地时区及存储格式。
+- 数据库备份和损坏恢复策略；
+- 图片资源定期回收的触发时机；
+- 单元测试使用内存数据库还是临时文件数据库；
+- 用户主动导出数据时的格式和隐私规则。
