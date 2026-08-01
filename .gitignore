@@ -1,0 +1,6 @@
+*.pro.user
+.qtcreator/
+.vscode/
+/build/
+/bin/
+src/examples/db_example/build/

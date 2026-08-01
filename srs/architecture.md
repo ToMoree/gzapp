@@ -1,7 +1,7 @@
 # 系统架构
 
 状态：MVP 技术基线已确认，模块细节待迭代
-版本：0.3
+版本：0.5
 更新日期：2026-07-31
 
 ## 1. 架构目标
@@ -52,39 +52,55 @@ MVP 是无账号、无服务端、无云同步的单机应用。运行时数据�
 ```text
 QML 页面与可复用组件
           ↓
-C++ ViewModel / QAbstractListModel
+C++ presentation/viewmodel
           ↓
-C++ 应用服务与领域模型
+presentation/model
           ↓
-Repository 接口与 SQLite 实现
+application + domain
+          ↓
+database/sp_call
+          ↓
+database/base
           ↓
 SQLite 数据库与 App 私有图片目录
 ```
 
-依赖只允许自上而下调用；状态变化通过明确的返回值、Qt 属性和信号反馈到界面。
+`util` 提供不带业务语义的通用能力；`app` 负责启动和依赖装配。状态变化通过明确的返回值、Qt 属性和信号反馈到界面。
 
 ### 4.1 表现层
 
 - QML 负责布局、视觉状态、动画、导航和用户输入；
-- ViewModel 使用 `QObject`、`Q_PROPERTY`、信号和可调用方法向 QML 暴露状态与操作；
-- 列表数据使用 `QAbstractListModel` 或其明确封装；
+- `presentation/viewmodel` 使用 `QObject`、`Q_PROPERTY`、属性变更信号和 `Q_INVOKABLE` 方法向 QML 暴露状态与操作；
+- `presentation/model` 组织业务流程和列表数据，调用 `application` 业务封装及 `database/sp_call`，但不直接拼接 SQL；
+- `QAbstractListModel` 及其他面向界面组织数据的 C++ Model 放在 `presentation/model`；
 - C++ 类型注册到 QML 类型系统，不把 context property 作为默认集成方式；
 - QML 不包含 SQL、持久化事务或 Project 推进算法。
 
 ### 4.2 应用与领域层
 
+- `application` 保存业务类封装，例如 `PatternService` 和 `ProjectService`；
 - Pattern 服务负责创建、校验、编辑和删除；
 - 文字解析服务只识别结构，不理解钩织语义；
 - Project 服务负责创建快照、推进、回退、完成、放弃和恢复；
 - 进度位置计算使用可独立测试的 C++ 领域逻辑；
 - 应用服务定义事务边界，并将保存失败明确返回表现层。
 
-### 4.3 基础设施层
+`domain` 保存纯 C++ 实体、校验和进度算法，不依赖 QML、ViewModel 或数据库实现。
 
-- Repository 封装全部 SQL 和对象映射；
+### 4.3 数据库层
+
+- `database/base` 保存连接、连接池、通用查询构造与底层执行封装，不包含 Pattern 或 Project 业务语义；
+- `database/sp_call` 保存 Pattern、Project、图片资源等具体数据库调用；名称沿用项目约定，SQLite MVP 不依赖数据库存储过程；
 - 数据库迁移由应用启动过程统一执行，不允许散落在界面代码中；
-- Android 图片选择和生命周期适配通过独立平台接口封装；
 - 图片导入后复制到 App 私有目录，业务层只持有稳定资源键。
+
+### 4.4 其他目录
+
+- `util`：JSON 等无业务归属的工具函数，不反向依赖业务层；
+- `app`：应用启动、依赖装配、QML 类型注册和平台初始化；
+- `examples/db_example`：独立的 CMake + Qt Quick/QML 验证程序，覆盖数据库 base helpers、事务和多线程 SQLite；不属于正式 App 发布目标；
+- `qml/pages`、`qml/components`、`qml/dialogs`：页面、复用组件和对话框；
+- `tests/unit`、`tests/integration`、`tests/qml`：C++ 单元测试、数据库集成测试和预留的 QML 测试。
 
 ## 5. 数据持久化
 
