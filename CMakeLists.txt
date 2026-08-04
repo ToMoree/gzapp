@@ -25,8 +25,14 @@ include(CTest)
 
 option(GZAPP_BUILD_DB_EXAMPLE "Build the database base QML example" ON)
 
+add_subdirectory(src/domain)
 add_subdirectory(src/database/base)
 
 if(GZAPP_BUILD_DB_EXAMPLE)
     add_subdirectory(src/examples/db_example)
+endif()
+
+if(BUILD_TESTING AND NOT ANDROID)
+    find_package(Qt6 6.10.3 REQUIRED COMPONENTS Test)
+    add_subdirectory(tests/unit)
 endif()

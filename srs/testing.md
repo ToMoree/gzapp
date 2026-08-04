@@ -1,8 +1,8 @@
 # 测试策略
 
-状态：根 CMake 与数据库 base demo 门禁已建立，正式 App 测试目标待工程初始化
-版本：0.3
-更新日期：2026-07-31
+状态：根 CMake、数据库 base demo 与 domain 单元测试门禁已建立
+版本：0.4
+更新日期：2026-08-03
 
 ## 1. 当前策略
 
@@ -56,6 +56,8 @@
 - 根构建目录必须运行 `ctest --test-dir build --output-on-failure`，数据库 headless 与 QML smoke
   测试均须通过；
 - QML example 变更必须构建 `db_example_qmllint` 目标；警告应修复或在交付说明中明确记录；
+- `domain` 发生变化时，必须运行 `domain_patternvalidator_tests` 和
+  `domain_progressnavigator_tests`；
 - 无法运行的检查必须在交付说明中明确原因。
 
-正式 App 建立后，需要继续补充 Qt Test 单元测试、数据库集成测试和 Android 构建门禁。
+后续需要继续补充 Model、ViewModel 的 Qt Test、正式数据库集成测试和 Android 构建门禁。
