@@ -8,3 +8,5 @@ Model 可以读取 Service 返回的 `domain` 值类型，但不直接访问 Rep
 
 - `ProjectExecutionModel`：组织制作进度、Step 展示状态、计时和 Project 操作结果；
 - `HomeModel`：组织 Pattern 摘要列表、Active Project 入口和首页/制作页路由。
+- `PatternEditorModel`：保存编辑副本，组织 Pattern、Round 和 Step 的增删改排序，并区分
+  Draft 与 Ready 校验和保存；删除方法只在 ViewModel/QML 完成确认后调用。

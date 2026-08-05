@@ -83,4 +83,16 @@ database::DatabaseWriteResult PatternService::remove(const QString& patternId) c
     return m_repository.remove(patternId);
 }
 
+domain::ValidationResult PatternService::validateForSave(
+    const domain::Pattern &pattern) const
+{
+    return domain::PatternValidator::validateForSave(pattern);
+}
+
+domain::ValidationResult PatternService::validateForProject(
+    const domain::Pattern &pattern) const
+{
+    return domain::PatternValidator::validateForProject(pattern);
+}
+
 } // namespace gz::application

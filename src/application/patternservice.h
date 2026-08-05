@@ -2,6 +2,7 @@
 
 #include "database/base/databaseresult.h"
 #include "domain/pattern.h"
+#include "domain/validationresult.h"
 
 #include <functional>
 
@@ -29,6 +30,10 @@ public:
         const QString& patternId) const;
     [[nodiscard]] database::DatabaseValueResult<QList<domain::Pattern>> loadAll() const;
     [[nodiscard]] database::DatabaseWriteResult remove(const QString& patternId) const;
+    [[nodiscard]] domain::ValidationResult validateForSave(
+        const domain::Pattern &pattern) const;
+    [[nodiscard]] domain::ValidationResult validateForProject(
+        const domain::Pattern &pattern) const;
 
 private:
     database::PatternRepository& m_repository;

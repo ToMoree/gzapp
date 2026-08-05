@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线、数据库层、application 服务、ProjectExecutionModel 和 HomeModel 已实现
-版本：1.1
+状态：MVP 技术基线、数据库层、application 服务及三个核心 Model 已实现
+版本：1.2
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -121,8 +121,9 @@ database/base 安全参数绑定
   → PatternService / ProjectService（已完成）
   → ProjectExecutionModel（已完成）
   → HomeModel（已完成）
-  → PatternEditorModel（下一阶段）
-  → ViewModel
+  → PatternEditorModel（手动编辑已完成）
+  → 文字解析 Service / Model
+  → ViewModel（后续阶段）
   → QML 页面
 ```
 
@@ -198,6 +199,6 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；
-- Home、Pattern 编辑相关 Model 与 ViewModel 的具体类边界；
+- 文字解析预览 Model 与 ViewModel 的具体类边界；
 - 日志、崩溃诊断和本地数据导出策略；
 - 持续集成环境及 Android 签名发布流程。

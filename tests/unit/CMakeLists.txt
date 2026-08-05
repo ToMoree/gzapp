@@ -69,3 +69,19 @@ set_tests_properties(home_model_tests PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     TIMEOUT 10
 )
+
+add_executable(pattern_editor_model_tests patterneditormodeltest.cpp)
+target_link_libraries(pattern_editor_model_tests PRIVATE
+    gz_presentation_model
+    Qt6::Test
+)
+if(MSVC)
+    target_compile_options(pattern_editor_model_tests PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(pattern_editor_model_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME pattern_editor_model_tests COMMAND pattern_editor_model_tests)
+set_tests_properties(pattern_editor_model_tests PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+    TIMEOUT 10
+)

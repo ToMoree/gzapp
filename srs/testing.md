@@ -1,7 +1,7 @@
 # 测试策略
 
-状态：正式 App 冒烟、根 CMake、ProjectExecutionModel、HomeModel、application、domain 与数据库测试门禁已建立
-版本：1.1
+状态：正式 App 冒烟、根 CMake、三个核心 Model、application、domain 与数据库测试门禁已建立
+版本：1.2
 更新日期：2026-08-05
 
 ## 1. 当前策略
@@ -24,6 +24,8 @@
   推进边界、跳步、计时展示、保存失败保持旧状态以及完成和放弃；
 - `HomeModel` 必须覆盖 Pattern 摘要、启动路由、Active Project 入口、开始制作、删除成功与
   失败保持旧状态；
+- `PatternEditorModel` 必须覆盖新建和加载、Round/Step 增删改排序、索引与重复次数错误、
+  Draft/Ready 校验、自动标识和时间戳，以及保存和加载失败保留编辑状态；
 - `presentation/viewmodel` 的初始属性、属性更新、`QSignalSpy` 信号次数和 `Q_INVOKABLE` 委托行为。
 
 单元测试不得连接真实用户数据库或依赖 Android 设备。
@@ -82,6 +84,8 @@ SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级�
 - Repository 门禁全部通过后，才进入 App 初始化、MigrationManager 启动接入和上层模块实现；
 - `ProjectExecutionModel` 发生变化时，必须运行 `project_execution_model_tests`；
 - `HomeModel` 发生变化时，必须运行 `home_model_tests`；
+- `PatternEditorModel` 或 PatternService 校验接口发生变化时，必须运行
+  `pattern_editor_model_tests` 和 `application_service_tests`；
 - 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
   `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。
