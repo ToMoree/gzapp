@@ -1,11 +1,17 @@
 function(gzapp_configure_output_layout)
     if(ANDROID)
-        if(ANDROID_ABI)
-            set(platform_directory "android-${ANDROID_ABI}")
-        else()
-            set(platform_directory "android-unknown-abi")
-        endif()
-    elseif(WIN32 AND MSVC)
+        # Qt Creator and androiddeployqt expect the application library,
+        # deployment settings and APK staging directory to remain together in
+        # the target build tree. Relocating the .so breaks deploy and run.
+        set(GZAPP_PLATFORM_OUTPUT_DIRECTORY
+            "${CMAKE_BINARY_DIR}"
+            PARENT_SCOPE
+        )
+        message(STATUS "gz_app Android output: Qt default build directory")
+        return()
+    endif()
+
+    if(WIN32 AND MSVC)
         if(CMAKE_SIZEOF_VOID_P EQUAL 8)
             set(platform_directory "windows-msvc-x64")
         else()

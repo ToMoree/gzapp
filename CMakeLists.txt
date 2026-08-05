@@ -29,6 +29,7 @@ add_subdirectory(src/domain)
 add_subdirectory(src/database/base)
 add_subdirectory(src/database/migration)
 add_subdirectory(src/database/sp_call)
+add_subdirectory(src/app)
 
 if(GZAPP_BUILD_DB_EXAMPLE)
     add_subdirectory(src/examples/db_example)

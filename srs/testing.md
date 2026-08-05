@@ -1,8 +1,8 @@
 # 测试策略
 
-状态：根 CMake、数据库 base demo、domain 单元测试与数据库集成测试门禁已建立
-版本：0.5
-更新日期：2026-08-04
+状态：正式 App 冒烟、根 CMake、数据库 demo、domain 单元测试与数据库集成测试门禁已建立
+版本：0.6
+更新日期：2026-08-05
 
 ## 1. 当前策略
 
@@ -46,12 +46,17 @@
 - 核心页面在错误、空数据和 Active Project 状态下是否可创建；
 - Android 返回键、字体放大和小屏布局。
 
+正式应用当前通过 CTest 中的 `gz_app_qml_smoke` 验证根 QML 能加载、启动控制器能完成独立
+SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级冒烟测试，不代替后续页面交互测试。
+
 ## 5. 当前完成条件
 
 - 文档与目录调整必须通过 `git diff --check`；
 - 数据库 base 发生变化时，必须运行 `src\examples\db_example\build_and_run.bat --build-only`；
 - 数据库行为必须运行 `src\examples\db_example\build_and_run.bat --headless`，并要求所有检查通过；
 - QML/C++ 接口或 example 页面发生变化时，必须运行 `src\examples\db_example\build_and_run.bat --qml-smoke`；
+- 正式应用入口或 `qml/Main.qml` 发生变化时，必须构建 `gz_app_qmllint` 并运行
+  `ctest --test-dir build -R gz_app_qml_smoke --output-on-failure`；
 - 根 CMake 工程必须使用 MSVC 2022 x64 + Ninja 成功配置和构建；
 - 根构建目录必须运行 `ctest --test-dir build --output-on-failure`，数据库 headless 与 QML smoke
   测试均须通过；
@@ -61,6 +66,8 @@
   `domain_patternsnapshotjson_tests`；
 - schema migration 或 `database/sp_call` 发生变化时，必须运行
   `database_repository_tests`；
+- 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
+  `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。
 
 后续需要继续补充 Model、ViewModel 的 Qt Test 和 Android 构建门禁。

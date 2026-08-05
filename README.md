@@ -12,10 +12,11 @@
 根工程默认构建数据库示例。若暂时不需要示例，可在 CMake 配置中设置
 `GZAPP_BUILD_DB_EXAMPLE=OFF`。
 
-构建产物统一放在仓库根目录的 `bin/<平台>/<构建类型>/`：
+桌面调试产物放在仓库根目录的 `bin/<平台>/<构建类型>/`：
 
 - Windows MSVC x64：`bin/windows-msvc-x64/debug/` 或 `release/`；
-- Android：`bin/android-<ABI>/debug/` 或 `release/`。
+- Android 保持 Qt 的默认构建目录布局，使应用库、部署描述和 APK staging 文件保持在
+  对应 Kit 的 `build/.../src/app/` 下，供 Qt Creator 和 `androiddeployqt` 直接使用。
 
 `db_example.sqlite` 与 `db_example.exe` 位于同一目录，运行后可以直接用 SQLite
 查看工具打开。再次运行测试前需要先关闭占用该数据库的工具。

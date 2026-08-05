@@ -23,7 +23,7 @@ This directory is the project's source of truth for product and engineering deci
 | `architecture.md` | MVP source structure accepted, v0.6 |
 | `data_model.md` | MVP SQLite schema and repository baseline implemented, v0.4 |
 | `coding_rules.md` | Accepted, v0.2 |
-| `testing.md` | Database integration and domain test gates accepted, v0.5 |
+| `testing.md` | App smoke, database integration and domain test gates accepted, v0.6 |
 
 ## Maintenance Rules
 
