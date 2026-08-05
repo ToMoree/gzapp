@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线、数据库层、application 服务和 ProjectExecutionModel 已实现
-版本：1.0
+状态：MVP 技术基线、数据库层、application 服务、ProjectExecutionModel 和 HomeModel 已实现
+版本：1.1
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -71,8 +71,9 @@ SQLite 数据库与 App 私有图片目录
 
 - QML 负责布局、视觉状态、动画、导航和用户输入；
 - `presentation/viewmodel` 使用 `QObject`、`Q_PROPERTY`、属性变更信号和 `Q_INVOKABLE` 方法向 QML 暴露状态与操作；
-- `presentation/model` 组织业务流程和列表数据，只调用 `application` Service，并读取其返回的
-  `domain` 值类型；不得直接依赖 Repository、`database/base`、`QSqlQuery` 或 SQL；
+- `presentation/model` 组织业务流程和列表数据，业务读写只调用 `application` Service，并读取
+  其返回的 `domain` 值类型；Model 可以组合其他 Model 的可靠状态，但不得借此绕过 Service；
+  Model 不得直接依赖 Repository、`database/base`、`QSqlQuery` 或 SQL；
 - `QAbstractListModel` 及其他面向界面组织数据的 C++ Model 放在 `presentation/model`；
 - C++ 类型注册到 QML 类型系统，不把 context property 作为默认集成方式；
 - QML 不包含 SQL、持久化事务或 Project 推进算法。
@@ -119,7 +120,8 @@ database/base 安全参数绑定
   → MigrationManager 接入启动流程
   → PatternService / ProjectService（已完成）
   → ProjectExecutionModel（已完成）
-  → HomeModel / PatternEditorModel（下一阶段）
+  → HomeModel（已完成）
+  → PatternEditorModel（下一阶段）
   → ViewModel
   → QML 页面
 ```

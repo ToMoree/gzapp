@@ -53,3 +53,19 @@ set_tests_properties(project_execution_model_tests PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     TIMEOUT 10
 )
+
+add_executable(home_model_tests homemodeltest.cpp)
+target_link_libraries(home_model_tests PRIVATE
+    gz_presentation_model
+    Qt6::Test
+)
+if(MSVC)
+    target_compile_options(home_model_tests PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(home_model_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME home_model_tests COMMAND home_model_tests)
+set_tests_properties(home_model_tests PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+    TIMEOUT 10
+)
