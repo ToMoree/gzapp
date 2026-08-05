@@ -2,9 +2,9 @@
 
 状态：已接受
 
-版本：0.1
+版本：0.2
 
-更新日期：2026-08-03
+更新日期：2026-08-04
 
 ## 1. 适用范围与原则
 
@@ -142,7 +142,7 @@ app -> 各层装配
 - `util`：无业务归属的通用工具，不反向依赖业务层；
 - `application`：业务用例和事务意图，不依赖 QML 控件；
 - `database/base`：连接和通用 SQL 能力，不知道 Pattern、Project 等业务概念；
-- `database/sp_call`：业务 Repository 和具体持久化操作；
+- `database/sp_call`：业务 Repository 和具体持久化操作，优先通过 `database/base` 的通用查询与事务接口完成；
 - `presentation/model`：组织界面所需业务状态，不包含原始 SQL；
 - `presentation/viewmodel`：暴露 `Q_PROPERTY`、信号和 `Q_INVOKABLE`，不承担持久化细节；
 - `app`：启动、依赖装配、QML 类型注册和平台生命周期接入；
@@ -173,11 +173,13 @@ app -> 各层装配
 - 跨多表写入、进度更新、Project 创建和删除必须使用显式事务；
 - 事务作用域尽量短，事务内不执行文件选择、图片解码或网络操作；
 - Repository 返回领域数据或结构化错误，不向上层泄漏 `QSqlQuery`；
+- `database/sp_call` 应优先使用 `Inserter`、`Selector`、`Updater`、`Deleter` 和 base 事务封装，避免重复实现连接获取、SQL 执行和错误转换；
+- 只有在 base 无法安全表达迁移、PRAGMA、复杂查询或批量操作时，才允许在 `database/sp_call` 内直接使用 `QSqlQuery`；直接使用时仍必须采用参数绑定，并保持 Repository 的事务与错误边界；
+- 判断 base 接口是否可用于业务数据时，必须同时确认参数绑定、事务内任一语句失败均可传播、受影响行数可检查以及错误信息不会被后续查询覆盖；任一条件不满足时不得勉强复用；
 - 已发布迁移不可原地修改；新 schema 变更必须增加版本并提供顺序迁移；
 - 迁移或写入失败必须回滚，禁止自动删除并重建用户数据库。
 
-当前 `database/base` 尚未完成全路径参数绑定改造；完成前，业务层不得把用户输入直接交给
-会生成 SQL 字符串的旧接口。
+当前 `database/base` 尚未完成全路径参数绑定和事务错误传播改造；完成前，业务层不得把用户输入直接交给会生成 SQL 字符串的旧接口。现有 Repository 可以继续直接使用带绑定参数的 `QSqlQuery`，后续应先升级 base 并补齐回归测试，再逐步迁移到统一封装。
 
 ## 11. QML
 

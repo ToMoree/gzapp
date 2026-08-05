@@ -1,8 +1,8 @@
 # 系统架构
 
 状态：MVP 技术基线已确认，模块细节待迭代
-版本：0.5
-更新日期：2026-07-31
+版本：0.6
+更新日期：2026-08-04
 
 ## 1. 架构目标
 
@@ -91,6 +91,8 @@ SQLite 数据库与 App 私有图片目录
 
 - `database/base` 保存连接、连接池、通用查询构造与底层执行封装，不包含 Pattern 或 Project 业务语义；
 - `database/sp_call` 保存 Pattern、Project、图片资源等具体数据库调用；名称沿用项目约定，SQLite MVP 不依赖数据库存储过程；
+- `database/sp_call` 默认复用 `database/base` 提供的 `Inserter`、`Selector`、`Updater`、`Deleter`、事务和连接封装；只有 base 尚不能安全表达的 SQL 才允许在该层直接使用 `QSqlQuery`；
+- 复用 base 的前提是对应接口支持参数绑定、可靠的事务错误传播和结构化错误返回；不得为了统一调用形式降低 SQL 安全性或原子性；
 - 数据库迁移由应用启动过程统一执行，不允许散落在界面代码中；
 - 图片导入后复制到 App 私有目录，业务层只持有稳定资源键。
 

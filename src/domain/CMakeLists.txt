@@ -2,7 +2,10 @@ add_library(gz_domain STATIC
     activeproject.cpp
     activeproject.h
     imagecard.h
+    imageasset.h
     pattern.h
+    patternsnapshotjson.cpp
+    patternsnapshotjson.h
     patternvalidator.cpp
     patternvalidator.h
     progressnavigator.cpp

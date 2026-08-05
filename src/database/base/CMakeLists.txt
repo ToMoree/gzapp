@@ -1,12 +1,15 @@
 qt_add_library(database_base STATIC
     dbconnectionpool.cpp
     dbconnectionpool.h
+    databaseresult.h
     deleter.cpp
     deleter.h
     inserter.cpp
     inserter.h
     query.cpp
     query.h
+    scopeddatabaseconnection.cpp
+    scopeddatabaseconnection.h
     selector.cpp
     selector.h
     updater.cpp

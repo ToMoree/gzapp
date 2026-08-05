@@ -20,3 +20,4 @@ endfunction()
 
 gzapp_add_domain_test(domain_patternvalidator_tests patternvalidatortest.cpp)
 gzapp_add_domain_test(domain_progressnavigator_tests progressnavigatortest.cpp)
+gzapp_add_domain_test(domain_patternsnapshotjson_tests patternsnapshotjsontest.cpp)

@@ -30,8 +30,17 @@ function(gzapp_configure_output_layout)
         ABSOLUTE
     )
     set(platform_output_directory "${project_root}/bin/${platform_directory}")
+    if(CMAKE_CONFIGURATION_TYPES)
+        set(configuration_directory "$<LOWER_CASE:$<CONFIG>>")
+    else()
+        if(CMAKE_BUILD_TYPE)
+            string(TOLOWER "${CMAKE_BUILD_TYPE}" configuration_directory)
+        else()
+            set(configuration_directory "debug")
+        endif()
+    endif()
     set(configuration_output_directory
-        "${platform_output_directory}/$<LOWER_CASE:$<CONFIG>>"
+        "${platform_output_directory}/${configuration_directory}"
     )
 
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY

@@ -20,10 +20,10 @@ This directory is the project's source of truth for product and engineering deci
 | `product.md` | MVP definition accepted, v0.7 |
 | `requirements.md` | MVP scope accepted, v0.6 |
 | `user_flows.md` | MVP UX accepted, v0.4 |
-| `architecture.md` | MVP source structure accepted, v0.5 |
-| `data_model.md` | MVP SQLite schema accepted, v0.3 |
-| `coding_rules.md` | Accepted, v0.1 |
-| `testing.md` | Database and domain test gates accepted, v0.4 |
+| `architecture.md` | MVP source structure accepted, v0.6 |
+| `data_model.md` | MVP SQLite schema and repository baseline implemented, v0.4 |
+| `coding_rules.md` | Accepted, v0.2 |
+| `testing.md` | Database integration and domain test gates accepted, v0.5 |
 
 ## Maintenance Rules
 
