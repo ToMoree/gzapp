@@ -17,13 +17,13 @@ This directory is the project's source of truth for product and engineering deci
 
 | Document | Status |
 | --- | --- |
-| `product.md` | MVP definition accepted, v0.7 |
-| `requirements.md` | MVP scope accepted, v0.6 |
-| `user_flows.md` | MVP UX accepted, v0.4 |
-| `architecture.md` | MVP source structure accepted, v0.6 |
-| `data_model.md` | MVP SQLite schema and repository baseline implemented, v0.4 |
-| `coding_rules.md` | Accepted, v0.2 |
-| `testing.md` | App smoke, database integration and domain test gates accepted, v0.6 |
+| `product.md` | MVP definition accepted, v0.8 |
+| `requirements.md` | MVP scope and step timing accepted, v0.7 |
+| `user_flows.md` | MVP UX, timing and first-step jump accepted, v0.5 |
+| `architecture.md` | MVP source structure, timing lifecycle and implementation order accepted, v0.8 |
+| `data_model.md` | Schema v1 implemented; step timing schema v2 designed, v0.5 |
+| `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
+| `testing.md` | App smoke, timing, database and domain test gates accepted, v0.8 |
 
 ## Maintenance Rules
 

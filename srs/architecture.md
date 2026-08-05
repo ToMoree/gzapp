@@ -1,8 +1,8 @@
 # 系统架构
 
 状态：MVP 技术基线已确认，模块细节待迭代
-版本：0.6
-更新日期：2026-08-04
+版本：0.8
+更新日期：2026-08-05
 
 ## 1. 架构目标
 
@@ -104,17 +104,38 @@ SQLite 数据库与 App 私有图片目录
 - `qml/pages`、`qml/components`、`qml/dialogs`：页面、复用组件和对话框；
 - `tests/unit`、`tests/integration`、`tests/qml`：C++ 单元测试、数据库集成测试和预留的 QML 测试。
 
+### 4.5 当前实施顺序
+
+当前开发遵循 ADR-003 的由下向上门禁：
+
+```text
+database/base 安全参数绑定
+  → 共享连接的跨表事务
+  → 粘性事务错误、QVariant 主键、rowsAffected、结构化错误和预编译原始 SQL
+  → base 边界与失败回滚测试
+  → PatternRepository / ActiveProjectRepository / ImageAssetRepository 逐个迁移
+  → App 启动数据库初始化
+  → MigrationManager 接入启动流程
+  → PatternService / ProjectService
+  → presentation/model
+  → ViewModel
+  → QML 页面
+```
+
+Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，不进入下一个阶段。
+
 ## 5. 数据持久化
 
 - SQLite 数据库文件位于 App 私有数据目录；
 - 启用外键约束，并用显式 schema 版本管理迁移；
 - Pattern、Round、Step 和图片卡片使用规范化关系表保存，便于独立编辑和排序；
 - Active Project 使用单行表保存进度和不可变 JSON 快照，并由数据库约束保证最多一行；
+- Active Project 的 Step 状态和累计用时独立于不可变快照保存，schema v2 使用 `active_project_step_states`；
 - Active Project 与图片资源之间使用独立引用表，保证删除 Pattern 后仍可保护 Project 所需图片；
 - `patternSnapshot` 以带 `schemaVersion` 的 JSON 文本保存；
 - Pattern 和 Active Project 通过稳定资源键共享图片文件，不为 Project 重复复制文件；
 - 资源清理必须先确认 Pattern 和 Active Project 均不再引用目标图片；
-- 推进、回退及其 `updatedAt` 更新在同一事务中提交；
+- 推进、回退、显式跳步、Step 状态、累计用时及其 `updatedAt` 更新在同一事务中提交；
 - 完成或放弃 Project 时，Project、快照和进度在同一事务中删除；
 - SQL 使用参数绑定，业务代码不拼接用户输入形成查询；
 - 数据库连接由基础设施层管理，并遵守 Qt SQL 的线程归属规则。
@@ -124,6 +145,8 @@ SQLite 数据库与 App 私有图片目录
 - SQLite 中最后一次成功提交的位置是进度的唯一事实来源；
 - 界面只在事务成功后切换到新位置；
 - App 进入后台或被终止不能成为唯一保存时机，每次推进和回退时即保存；
+- Step 计时由 C++ 领域/应用逻辑计算，QML 只展示；任一时刻最多有一个 active Step；
+- App 进入后台、锁屏或关闭时停止当前计时间隔并保存累计值，回到前台后从累计值开启新计时间隔；后台停留时间不计入；
 - 启动时先读取 Active Project，再决定进入制作页或首页；
 - 数据读取或迁移失败时停止写入并显示错误，不自动重置数据库。
 

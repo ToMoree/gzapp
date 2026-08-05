@@ -1,8 +1,8 @@
 # 数据模型
 
-状态：MVP SQLite 表结构、schema v1 迁移与 Repository 基线已实现
-版本：0.4
-更新日期：2026-08-04
+状态：schema v1 基线已实现；Step 计时与跳步状态的 schema v2 设计已确认、待实现
+版本：0.5
+更新日期：2026-08-05
 
 ## 1. 建模目标
 
@@ -13,6 +13,8 @@
 - Pattern 后续编辑不会改变 Active Project 的执行内容；
 - 下一步和上一步可以在“圈 → 步骤 → 重复次数”之间准确移动；
 - App 被关闭或中断后能够恢复最后一次成功保存的位置；
+- Step 用时可以跨多次开始累计，且后台、锁屏和关闭期间不计时；
+- 第一步跳到后续 Step 时可以区分已执行、active、跳过和从未触达的 Step；
 - 完成或放弃 Project 后只删除该次进度，不删除 Pattern；
 - MVP 不依赖账号、网络或云端数据库。
 
@@ -85,6 +87,8 @@ MVP 不包含 PDF、远程 URL、OCR 结果或图片语义解析字段。
 - `createdAt`：Project 开始时间；
 - `updatedAt`：最近一次成功保存进度的时间。
 
+Step 状态和累计用时不写入不可变 `patternSnapshot`，而是作为 Active Project 的可变执行状态单独保存。
+
 Project 的存在即表示它是 Active Project，不额外持久化 `completed` 或 `abandoned` 状态。
 
 Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只记录来源，不参与运行时内容读取。
@@ -96,6 +100,10 @@ Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只
 - `currentRepeat` 永远不能小于 1 或大于当前 Step 的 `repeatTotal`；
 - “下一步”按照重复次数、Step 顺序、Round 顺序依次推进；
 - “上一步”是上述顺序的严格逆操作；
+- 任一时刻最多只有一个 Step 为 `active`，且必须与 Project 当前 Step 一致；
+- Step 重新成为 active 时保留原累计用时，并从该值继续累加；
+- 第一步显式跳到后续 Step 时，中间 Step 记录为 `skipped`，但不产生虚假用时；
+- App 进入后台、锁屏或关闭时，active Step 保持 active 状态，但运行中的计时区间结束；恢复前台后开启新的计时区间；
 - 进度变更与 `updatedAt` 必须在同一个本地持久化事务中完成；
 - 删除 Project 必须同时删除其快照和进度，不能留下可被恢复的半状态。
 
@@ -128,7 +136,7 @@ Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只
 
 ## 7. SQLite 物理表设计
 
-MVP 使用 schema version 1。所有业务标识使用由 C++ 生成的不透明 UUID 文本；时间使用 UTC Unix epoch 毫秒并保存为 SQLite `INTEGER`。表使用 SQLite `STRICT` 模式。
+当前已实现 schema version 1。Step 计时与跳步状态将在新增的 schema version 2 迁移中加入，不修改已发布的 v1 迁移。所有业务标识使用由 C++ 生成的不透明 UUID 文本；时间使用 UTC Unix epoch 毫秒并保存为 SQLite `INTEGER`。表使用 SQLite `STRICT` 模式。
 
 ### 7.1 `patterns`
 
@@ -238,6 +246,37 @@ CREATE TABLE active_project_asset_refs (
 ) STRICT;
 ```
 
+### 7.8 `active_project_step_states`（schema v2，待实现）
+
+只保存已经 active、已经完成或被明确跳过的 Step；从未触达的普通 Step 不创建记录。`step_id` 来自不可变 Project 快照。
+
+```sql
+CREATE TABLE active_project_step_states (
+    active_project_id      TEXT NOT NULL REFERENCES active_project(id) ON DELETE CASCADE,
+    step_id                TEXT NOT NULL,
+    status                 TEXT NOT NULL CHECK (status IN ('active', 'completed', 'skipped')),
+    has_started            INTEGER NOT NULL CHECK (has_started IN (0, 1)),
+    accumulated_elapsed_ms INTEGER NOT NULL DEFAULT 0 CHECK (accumulated_elapsed_ms >= 0),
+    active_started_at      INTEGER,
+    PRIMARY KEY (active_project_id, step_id),
+    CHECK ((status = 'skipped' AND has_started = 0)
+        OR (status IN ('active', 'completed') AND has_started = 1)),
+    CHECK (has_started = 1 OR accumulated_elapsed_ms = 0),
+    CHECK (status = 'active' OR active_started_at IS NULL),
+    CHECK (active_started_at IS NULL OR active_started_at >= 0)
+) STRICT;
+
+CREATE UNIQUE INDEX idx_active_project_single_active_step
+    ON active_project_step_states(active_project_id)
+    WHERE status = 'active';
+```
+
+- `accumulated_elapsed_ms` 保存已经结束的全部前台计时间隔之和；
+- `active_started_at` 仅在 App 位于前台且该 Step 正在计时时保存本次开始时间；进入后台、锁屏或关闭时先把本次间隔累加，再置为 `NULL`；
+- active Step 在后台仍保持 `status = 'active'`，但 `active_started_at = NULL`，因此后台时间不计入；
+- 回到前台时为同一 active Step 写入新的 `active_started_at`，不清空累计值；
+- `has_started = 0` 的 skipped Step 不显示计时信息。
+
 ## 8. 索引
 
 主键、`UNIQUE` 约束已覆盖按父实体和顺序查找的主要路径。额外创建：
@@ -296,8 +335,10 @@ CREATE INDEX idx_active_project_asset_refs_asset_key
 ## 10. 事务边界
 
 - 保存 Pattern：`patterns`、`rounds`、`steps` 和 `pattern_image_cards` 在同一事务中写入；应用层在提交前验证最低保存条件和 `ready` 条件；
-- 创建 Project：插入 `active_project` 和全部 `active_project_asset_refs`，必须在同一事务中完成；
-- 推进或回退：当前位置三个字段和 `updated_at` 在同一事务中更新；
+- 创建 Project：插入 `active_project`、初始 active Step 状态和全部 `active_project_asset_refs`，必须在同一事务中完成；
+- 推进或回退：当前位置、相关 Step 状态、累计用时和 `updated_at` 在同一事务中更新；
+- 从第一步跳步：停止原 Step 计时、标记中间 Step 为 skipped、启动目标 Step、更新当前位置和 `updated_at`，必须在同一事务中完成；
+- 进入后台、锁屏或关闭：结束当前前台计时间隔并更新累计用时；恢复前台时为同一 active Step 开启新计时间隔；
 - 完成或放弃：删除 `active_project`，由外键级联删除资源保护引用；
 - 删除 Pattern：删除 Pattern 及其结构和卡片关联，但不触碰 Active Project 快照；
 - 图片回收：仅选择两张引用表均未引用的 `image_assets`。先尝试删除底层文件，文件已删除或原本不存在后，再删除资源记录；失败时保留记录供下次重试；
@@ -307,6 +348,7 @@ CREATE INDEX idx_active_project_asset_refs_asset_key
 
 - 每个 SQLite 连接建立后立即执行 `PRAGMA foreign_keys = ON`；
 - 使用 `PRAGMA user_version` 保存数据库 schema 版本，初始值为 `1`；
+- schema v2 实现时新增 `active_project_step_states`，并为已有 Active Project 创建与当前位置一致的初始 active Step 状态；
 - 迁移必须按版本逐级执行，并置于显式事务中；
 - 迁移失败时回滚并停止业务写入，不得自动删除或重建用户数据库；
 - SQL 迁移脚本作为应用资源随版本管理，已发布迁移不得原地修改；
@@ -319,6 +361,7 @@ Pattern 1 ──── N Round 1 ──── N Step
 Pattern 1 ──── N PatternImageCard N ──── 1 ImageAsset
 ActiveProject 1 ──── 1 PatternSnapshot（不可变 JSON）
 ActiveProject 1 ──── N ActiveProjectAssetRef N ──── 1 ImageAsset
+ActiveProject 1 ──── N ActiveProjectStepState
 ```
 
 Pattern 与 Active Project 只有逻辑上的来源关系，不设数据库外键。
@@ -332,6 +375,8 @@ Pattern 与 Active Project 只有逻辑上的来源关系，不设数据库外�
 - DM-005：Pattern 结构使用规范化关系表，Active Project 使用单行进度加不可变 JSON 快照；
 - DM-006：使用 `active_project_asset_refs` 保护快照引用的图片资源；
 - DM-007：时间统一保存为 UTC Unix epoch 毫秒，数据库版本使用 `PRAGMA user_version`。
+- DM-008：Step 计时和跳步状态作为 Active Project 的可变状态单独保存；schema v2 新增 `active_project_step_states`，不修改不可变 Pattern 快照。
+- DM-009：后台、锁屏和关闭期间暂停 Step 计时，恢复前台后从累计用时继续。
 
 ## 14. 存储实现待定
 

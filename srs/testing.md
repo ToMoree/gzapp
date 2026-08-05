@@ -1,7 +1,7 @@
 # 测试策略
 
 状态：正式 App 冒烟、根 CMake、数据库 demo、domain 单元测试与数据库集成测试门禁已建立
-版本：0.6
+版本：0.8
 更新日期：2026-08-05
 
 ## 1. 当前策略
@@ -17,6 +17,7 @@
 覆盖：
 
 - `domain` 的实体校验、ProgressNavigator 推进与回退边界；
+- Step 计时开始、暂停、恢复、停止和重新开始累加，以及首步跳步的状态转换；
 - `util` 的 JSON 序列化、反序列化和错误输入；
 - `application` 的 PatternService、ProjectService 业务分支；
 - `presentation/model` 的业务组织、成功与失败状态；
@@ -29,7 +30,12 @@
 覆盖：
 
 - `database/base` 的连接生命周期、事务提交与回滚；
+- helper 生成 SQL 模板与独立绑定值，覆盖 NULL、中文、单引号和 Blob；
+- 整数及 UUID 文本主键通过 `QVariant` 正确返回；
+- `rowsAffected`、结构化错误和安全预编译原始 SQL 的成功与失败路径；
+- 多表事务共享同一连接，任一中间语句失败后保留首个错误并完整回滚；
 - `database/sp_call` 的实际增删改查和对象映射；
+- Step 累计用时、单 active Step 约束、skipped 状态以及跳步原子事务；
 - schema 创建与逐版本迁移；
 - 外键级联、单 Active Project 约束和图片资源保护；
 - 保存失败、迁移失败和数据库读取错误；
@@ -44,6 +50,7 @@
 - QML 模块和根组件能否加载；
 - ViewModel 属性和方法名称是否与 QML 引用一致；
 - 核心页面在错误、空数据和 Active Project 状态下是否可创建；
+- active/已完成 Step 右侧用时、从未 active 的 skipped Step 隐藏用时，以及滑动浏览不改变计时；
 - Android 返回键、字体放大和小屏布局。
 
 正式应用当前通过 CTest 中的 `gz_app_qml_smoke` 验证根 QML 能加载、启动控制器能完成独立
@@ -66,6 +73,10 @@ SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级�
   `domain_patternsnapshotjson_tests`；
 - schema migration 或 `database/sp_call` 发生变化时，必须运行
   `database_repository_tests`；
+- `database/base` 安全改造必须先通过 NULL、中文、单引号、Blob、`QVariant` 主键、
+  `rowsAffected`、多表事务和中间失败回滚测试，才能开始 Repository 迁移；
+- 三个 Repository 必须逐个迁移；每完成一个都运行全部数据库集成测试，不允许等三个全部替换后再统一验证；
+- Repository 门禁全部通过后，才进入 App 初始化、MigrationManager 启动接入和上层模块实现；
 - 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
   `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。
