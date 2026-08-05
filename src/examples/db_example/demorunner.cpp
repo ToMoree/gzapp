@@ -318,7 +318,7 @@ DemoRunner::TestResult DemoRunner::executeStep(int stepIndex, const QString &pat
             result.logLines.prepend(QStringLiteral("[INFO] 数据库：%1").arg(path));
         } else if (stepIndex == 1) {
             Query query(kTableName, QStringLiteral("id"));
-            const QList<int> ids = query.insert({
+            const QList<QVariant> ids = query.insert({
                                                         QStringLiteral("name"),
                                                         QStringLiteral("value"),
                                                         QStringLiteral("group_id"),
@@ -382,8 +382,10 @@ DemoRunner::TestResult DemoRunner::executeStep(int stepIndex, const QString &pat
             const int beforeRollback = rowCount();
             Query query(kTableName, QStringLiteral("id"));
             const bool committed = query.transact([&query] {
-                query.performSQL(QStringLiteral("INSERT INTO demo_items(name, value) VALUES('rollback-only', 1)"));
-                query.performSQL(QStringLiteral("INSERT INTO demo_items(name, value) VALUES('alpha', 99)"));
+                (void)query.execute({QStringLiteral("INSERT INTO demo_items(name, value) VALUES(?, ?)"),
+                                     {QStringLiteral("rollback-only"), 1}});
+                (void)query.execute({QStringLiteral("INSERT INTO demo_items(name, value) VALUES(?, ?)"),
+                                     {QStringLiteral("alpha"), 99}});
             });
             check(!committed, QStringLiteral("重复键导致事务失败"));
             check(rowCount() == beforeRollback && rowCount() == 3, QStringLiteral("事务已完整回滚"));

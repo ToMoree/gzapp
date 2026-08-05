@@ -1,67 +1,64 @@
 #include "database/sp_call/activeprojectrepository.h"
 
-#include "database/base/scopeddatabaseconnection.h"
+#include "database/base/query.h"
+#include "database/base/transactioncontext.h"
 #include "domain/patternsnapshotjson.h"
 #include "domain/patternvalidator.h"
 
 #include <QSet>
-#include <QSqlError>
-#include <QSqlQuery>
 
 #include <utility>
 
 namespace gz::database {
 namespace {
 
-DatabaseWriteResult rollbackQueryFailure(QSqlDatabase &database, const QSqlQuery &query)
-{
-    database.rollback();
-    return DatabaseWriteResult::failed(DatabaseErrorCode::Query, query.lastError().text());
-}
-
-QSet<QString> snapshotAssetKeys(const domain::PatternSnapshot &snapshot)
+QSet<QString> snapshotAssetKeys(const domain::PatternSnapshot& snapshot)
 {
     QSet<QString> keys;
-    for (const domain::ImageCard &imageCard : snapshot.imageCards)
+    for (const domain::ImageCard& imageCard : snapshot.imageCards) {
         keys.insert(imageCard.localAssetKey);
+    }
     return keys;
 }
 
-DatabaseValueResult<domain::PatternSnapshot> readSnapshot(QSqlDatabase &database,
-                                                          const QString &projectId)
+DatabaseValueResult<domain::PatternSnapshot> readSnapshot(Query& query,
+                                                          const QString& projectId)
 {
-    QSqlQuery query(database);
-    query.prepare(QStringLiteral(
-            "SELECT pattern_snapshot_json FROM active_project WHERE id = ?"));
-    query.addBindValue(projectId);
-    if (!query.exec()) {
-        return DatabaseValueResult<domain::PatternSnapshot>::failed(DatabaseErrorCode::Query,
-                                                                    query.lastError().text());
+    const auto result = query.execute({QStringLiteral(
+        "SELECT pattern_snapshot_json FROM active_project WHERE id = ?"), {projectId}});
+    if (!result.success) {
+        return DatabaseValueResult<domain::PatternSnapshot>::failed(result.error.code,
+                                                                    result.error.message);
     }
-    if (!query.next()) {
+    if (result.rows.isEmpty()) {
         return DatabaseValueResult<domain::PatternSnapshot>::failed(
-                DatabaseErrorCode::NotFound, QStringLiteral("Active Project 不存在"));
+            DatabaseErrorCode::NotFound, QStringLiteral("Active Project 不存在"));
     }
 
-    domain::SnapshotJsonResult snapshotResult =
-            domain::PatternSnapshotJson::deserialize(query.value(0).toString());
+    domain::SnapshotJsonResult snapshotResult = domain::PatternSnapshotJson::deserialize(
+        result.rows.first().value(QStringLiteral("pattern_snapshot_json")).toString());
     if (!snapshotResult.isSuccess()) {
         return DatabaseValueResult<domain::PatternSnapshot>::failed(
-                DatabaseErrorCode::InvalidData,
-                QStringLiteral("Project 快照无效：%1").arg(snapshotResult.detail));
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("Project 快照无效：%1").arg(snapshotResult.detail));
     }
     return DatabaseValueResult<domain::PatternSnapshot>::succeeded(
-            std::move(*snapshotResult.snapshot));
+        std::move(*snapshotResult.snapshot));
+}
+
+DatabaseWriteResult failedFrom(const DatabaseQueryResult& result)
+{
+    return DatabaseWriteResult::failed(result.error.code, result.error.message);
 }
 
 } // namespace
 
-DatabaseWriteResult ActiveProjectRepository::create(const domain::ActiveProject &project) const
+DatabaseWriteResult ActiveProjectRepository::create(const domain::ActiveProject& project) const
 {
     const domain::ValidationResult snapshotValidation =
-            domain::PatternValidator::validateSnapshot(project.patternSnapshot());
+        domain::PatternValidator::validateSnapshot(project.patternSnapshot());
     const domain::ValidationResult progressValidation =
-            domain::PatternValidator::validateProgress(project.patternSnapshot(), project.progress());
+        domain::PatternValidator::validateProgress(project.patternSnapshot(), project.progress());
     if (!snapshotValidation.isValid() || !progressValidation.isValid()
         || project.id().trimmed().isEmpty() || project.sourcePatternId().trimmed().isEmpty()
         || project.sourcePatternId() != project.patternSnapshot().patternId
@@ -70,204 +67,174 @@ DatabaseWriteResult ActiveProjectRepository::create(const domain::ActiveProject 
                                            QStringLiteral("Active Project 字段无效"));
     }
 
-    ScopedDatabaseConnection connection;
-    if (!connection.isOpen()) {
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Connection,
-                                           connection.errorText());
+    TransactionContext transaction;
+    if (!transaction.isActive()) {
+        return DatabaseWriteResult::failed(transaction.error().code,
+                                           transaction.error().message);
     }
-    QSqlDatabase &database = connection.database();
-    if (!database.transaction()) {
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Transaction,
-                                           database.lastError().text());
-    }
-
-    QSqlQuery projectQuery(database);
-    projectQuery.prepare(QStringLiteral(
-            "INSERT INTO active_project("
-            "singleton_key, id, source_pattern_id, pattern_snapshot_json, "
-            "current_round_index, current_step_index, current_repeat, created_at, updated_at) "
-            "VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)"));
-    projectQuery.addBindValue(project.id());
-    projectQuery.addBindValue(project.sourcePatternId());
-    projectQuery.addBindValue(domain::PatternSnapshotJson::serialize(project.patternSnapshot()));
-    projectQuery.addBindValue(project.progress().roundIndex);
-    projectQuery.addBindValue(project.progress().stepIndex);
-    projectQuery.addBindValue(project.progress().currentRepeat);
-    projectQuery.addBindValue(project.createdAt());
-    projectQuery.addBindValue(project.updatedAt());
-    if (!projectQuery.exec()) {
-        database.rollback();
+    Query projectQuery(transaction, QStringLiteral("active_project"), QStringLiteral("id"));
+    const auto inserted = projectQuery.execute({QStringLiteral(
+        "INSERT INTO active_project("
+        "singleton_key, id, source_pattern_id, pattern_snapshot_json, "
+        "current_round_index, current_step_index, current_repeat, created_at, updated_at) "
+        "VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)"),
+        {project.id(),
+         project.sourcePatternId(),
+         domain::PatternSnapshotJson::serialize(project.patternSnapshot()),
+         project.progress().roundIndex,
+         project.progress().stepIndex,
+         project.progress().currentRepeat,
+         project.createdAt(),
+         project.updatedAt()}});
+    if (!inserted.success) {
+        transaction.rollback();
         return DatabaseWriteResult::failed(DatabaseErrorCode::Conflict,
-                                           projectQuery.lastError().text());
+                                           inserted.error.message);
     }
 
-    const QSet<QString> assetKeys = snapshotAssetKeys(project.patternSnapshot());
-    for (const QString &assetKey : assetKeys) {
-        QSqlQuery assetQuery(database);
-        assetQuery.prepare(QStringLiteral(
-                "INSERT INTO active_project_asset_refs(active_project_id, asset_key) "
-                "VALUES(?, ?)"));
-        assetQuery.addBindValue(project.id());
-        assetQuery.addBindValue(assetKey);
-        if (!assetQuery.exec())
-            return rollbackQueryFailure(database, assetQuery);
+    Query assetQuery(transaction, QStringLiteral("active_project_asset_refs"));
+    for (const QString& assetKey : snapshotAssetKeys(project.patternSnapshot())) {
+        const auto assetInserted = assetQuery.execute({QStringLiteral(
+            "INSERT INTO active_project_asset_refs(active_project_id, asset_key) VALUES(?, ?)"),
+            {project.id(), assetKey}});
+        if (!assetInserted.success) {
+            return failedFrom(assetInserted);
+        }
     }
 
-    if (!database.commit()) {
-        database.rollback();
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Transaction,
-                                           database.lastError().text());
-    }
-    return DatabaseWriteResult::succeeded();
+    const auto committed = transaction.commit();
+    return committed.success
+        ? DatabaseWriteResult::succeeded(inserted.rowsAffected)
+        : committed;
 }
 
 DatabaseValueResult<domain::ActiveProject> ActiveProjectRepository::load() const
 {
-    ScopedDatabaseConnection connection;
-    if (!connection.isOpen()) {
-        return DatabaseValueResult<domain::ActiveProject>::failed(DatabaseErrorCode::Connection,
-                                                                  connection.errorText());
+    Query query(QStringLiteral("active_project"), QStringLiteral("id"));
+    const auto result = query.execute({QStringLiteral(
+        "SELECT id, source_pattern_id, pattern_snapshot_json, current_round_index, "
+        "current_step_index, current_repeat, created_at, updated_at "
+        "FROM active_project WHERE singleton_key = 1"), {}});
+    if (!result.success) {
+        return DatabaseValueResult<domain::ActiveProject>::failed(result.error.code,
+                                                                  result.error.message);
     }
-
-    QSqlQuery query(connection.database());
-    if (!query.exec(QStringLiteral(
-                "SELECT id, source_pattern_id, pattern_snapshot_json, current_round_index, "
-                "current_step_index, current_repeat, created_at, updated_at "
-                "FROM active_project WHERE singleton_key = 1"))) {
-        return DatabaseValueResult<domain::ActiveProject>::failed(DatabaseErrorCode::Query,
-                                                                  query.lastError().text());
-    }
-    if (!query.next()) {
+    if (result.rows.isEmpty()) {
         return DatabaseValueResult<domain::ActiveProject>::failed(
-                DatabaseErrorCode::NotFound, QStringLiteral("Active Project 不存在"));
+            DatabaseErrorCode::NotFound, QStringLiteral("Active Project 不存在"));
     }
 
-    const QString projectId = query.value(0).toString();
-    const QString sourcePatternId = query.value(1).toString();
-    domain::SnapshotJsonResult snapshotResult =
-            domain::PatternSnapshotJson::deserialize(query.value(2).toString());
+    const QVariantMap& row = result.rows.first();
+    const QString projectId = row.value(QStringLiteral("id")).toString();
+    const QString sourcePatternId = row.value(QStringLiteral("source_pattern_id")).toString();
+    domain::SnapshotJsonResult snapshotResult = domain::PatternSnapshotJson::deserialize(
+        row.value(QStringLiteral("pattern_snapshot_json")).toString());
     if (!snapshotResult.isSuccess()) {
         return DatabaseValueResult<domain::ActiveProject>::failed(
-                DatabaseErrorCode::InvalidData,
-                QStringLiteral("Project 快照无效：%1").arg(snapshotResult.detail));
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("Project 快照无效：%1").arg(snapshotResult.detail));
     }
     if (sourcePatternId != snapshotResult.snapshot->patternId) {
         return DatabaseValueResult<domain::ActiveProject>::failed(
-                DatabaseErrorCode::InvalidData,
-                QStringLiteral("Project 来源 Pattern 与快照不一致"));
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("Project 来源 Pattern 与快照不一致"));
     }
 
     const domain::ProjectProgress progress{
-            query.value(3).toInt(),
-            query.value(4).toInt(),
-            query.value(5).toInt(),
+        row.value(QStringLiteral("current_round_index")).toInt(),
+        row.value(QStringLiteral("current_step_index")).toInt(),
+        row.value(QStringLiteral("current_repeat")).toInt(),
     };
-    const domain::ValidationResult progressValidation =
-            domain::PatternValidator::validateProgress(*snapshotResult.snapshot, progress);
-    if (!progressValidation.isValid()) {
+    const domain::ValidationResult validation =
+        domain::PatternValidator::validateProgress(*snapshotResult.snapshot, progress);
+    if (!validation.isValid()) {
         return DatabaseValueResult<domain::ActiveProject>::failed(
-                DatabaseErrorCode::InvalidData, progressValidation.issues().first().path);
+            DatabaseErrorCode::InvalidData, validation.issues().first().path);
     }
 
-    QSet<QString> storedAssetKeys;
-    QSqlQuery assetQuery(connection.database());
-    assetQuery.prepare(QStringLiteral(
-            "SELECT asset_key FROM active_project_asset_refs WHERE active_project_id = ?"));
-    assetQuery.addBindValue(projectId);
-    if (!assetQuery.exec()) {
-        return DatabaseValueResult<domain::ActiveProject>::failed(DatabaseErrorCode::Query,
-                                                                  assetQuery.lastError().text());
+    const auto assets = query.execute({QStringLiteral(
+        "SELECT asset_key FROM active_project_asset_refs WHERE active_project_id = ?"),
+        {projectId}});
+    if (!assets.success) {
+        return DatabaseValueResult<domain::ActiveProject>::failed(assets.error.code,
+                                                                  assets.error.message);
     }
-    while (assetQuery.next())
-        storedAssetKeys.insert(assetQuery.value(0).toString());
+    QSet<QString> storedAssetKeys;
+    for (const QVariantMap& assetRow : assets.rows) {
+        storedAssetKeys.insert(assetRow.value(QStringLiteral("asset_key")).toString());
+    }
     if (storedAssetKeys != snapshotAssetKeys(*snapshotResult.snapshot)) {
         return DatabaseValueResult<domain::ActiveProject>::failed(
-                DatabaseErrorCode::InvalidData,
-                QStringLiteral("Project 图片资源引用与快照不一致"));
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("Project 图片资源引用与快照不一致"));
     }
 
     domain::ActiveProject project(projectId,
                                   sourcePatternId,
                                   std::move(*snapshotResult.snapshot),
                                   progress,
-                                  query.value(6).toLongLong(),
-                                  query.value(7).toLongLong());
+                                  row.value(QStringLiteral("created_at")).toLongLong(),
+                                  row.value(QStringLiteral("updated_at")).toLongLong());
     return DatabaseValueResult<domain::ActiveProject>::succeeded(std::move(project));
 }
 
 DatabaseWriteResult ActiveProjectRepository::updateProgress(
-        const QString &projectId,
-        const domain::ProjectProgress &progress,
-        qint64 updatedAt) const
+    const QString& projectId, const domain::ProjectProgress& progress, qint64 updatedAt) const
 {
-    ScopedDatabaseConnection connection;
-    if (!connection.isOpen()) {
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Connection,
-                                           connection.errorText());
+    TransactionContext transaction;
+    if (!transaction.isActive()) {
+        return DatabaseWriteResult::failed(transaction.error().code,
+                                           transaction.error().message);
     }
-    QSqlDatabase &database = connection.database();
-    if (!database.transaction()) {
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Transaction,
-                                           database.lastError().text());
-    }
-
-    DatabaseValueResult<domain::PatternSnapshot> snapshotResult = readSnapshot(database, projectId);
+    Query query(transaction, QStringLiteral("active_project"), QStringLiteral("id"));
+    auto snapshotResult = readSnapshot(query, projectId);
     if (!snapshotResult.isSuccess()) {
-        database.rollback();
+        transaction.rollback();
         return DatabaseWriteResult::failed(snapshotResult.error.code,
                                            snapshotResult.error.message);
     }
     const domain::ValidationResult validation =
-            domain::PatternValidator::validateProgress(*snapshotResult.value, progress);
+        domain::PatternValidator::validateProgress(*snapshotResult.value, progress);
     if (!validation.isValid()) {
-        database.rollback();
+        transaction.rollback();
         return DatabaseWriteResult::failed(DatabaseErrorCode::InvalidData,
                                            validation.issues().first().path);
     }
 
-    QSqlQuery query(database);
-    query.prepare(QStringLiteral(
-            "UPDATE active_project SET current_round_index = ?, current_step_index = ?, "
-            "current_repeat = ?, updated_at = ? WHERE id = ? AND updated_at <= ?"));
-    query.addBindValue(progress.roundIndex);
-    query.addBindValue(progress.stepIndex);
-    query.addBindValue(progress.currentRepeat);
-    query.addBindValue(updatedAt);
-    query.addBindValue(projectId);
-    query.addBindValue(updatedAt);
-    if (!query.exec())
-        return rollbackQueryFailure(database, query);
-    if (query.numRowsAffected() != 1) {
-        database.rollback();
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Conflict,
-                                           QStringLiteral("Project 不存在或更新时间倒退"));
+    const auto updated = query.execute({QStringLiteral(
+        "UPDATE active_project SET current_round_index = ?, current_step_index = ?, "
+        "current_repeat = ?, updated_at = ? WHERE id = ? AND updated_at <= ?"),
+        {progress.roundIndex, progress.stepIndex, progress.currentRepeat,
+         updatedAt, projectId, updatedAt}});
+    if (!updated.success) {
+        return failedFrom(updated);
     }
-    if (!database.commit()) {
-        database.rollback();
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Transaction,
-                                           database.lastError().text());
+    if (updated.rowsAffected != 1) {
+        transaction.rollback();
+        return DatabaseWriteResult::failed(
+            DatabaseErrorCode::Conflict,
+            QStringLiteral("Project 不存在或更新时间倒退"));
     }
-    return DatabaseWriteResult::succeeded();
+
+    const auto committed = transaction.commit();
+    return committed.success
+        ? DatabaseWriteResult::succeeded(updated.rowsAffected)
+        : committed;
 }
 
-DatabaseWriteResult ActiveProjectRepository::remove(const QString &projectId) const
+DatabaseWriteResult ActiveProjectRepository::remove(const QString& projectId) const
 {
-    ScopedDatabaseConnection connection;
-    if (!connection.isOpen()) {
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Connection,
-                                           connection.errorText());
+    Query query(QStringLiteral("active_project"), QStringLiteral("id"));
+    const auto result = query.execute(
+        {QStringLiteral("DELETE FROM active_project WHERE id = ?"), {projectId}});
+    if (!result.success) {
+        return failedFrom(result);
     }
-
-    QSqlQuery query(connection.database());
-    query.prepare(QStringLiteral("DELETE FROM active_project WHERE id = ?"));
-    query.addBindValue(projectId);
-    if (!query.exec())
-        return DatabaseWriteResult::failed(DatabaseErrorCode::Query, query.lastError().text());
-    if (query.numRowsAffected() != 1) {
+    if (result.rowsAffected != 1) {
         return DatabaseWriteResult::failed(DatabaseErrorCode::NotFound,
                                            QStringLiteral("Active Project 不存在"));
     }
-    return DatabaseWriteResult::succeeded();
+    return DatabaseWriteResult::succeeded(result.rowsAffected);
 }
 
 } // namespace gz::database

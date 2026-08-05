@@ -1,168 +1,64 @@
 #pragma once
 
-#include <memory>
-#include <functional>
-#include <QStringList>
-#include <QSqlDriver>
-
-#include "where.h"
+#include "databaseresult.h"
 #include "dbconnectionpool.h"
+#include "sqlstatement.h"
+#include "where.h"
 
-//QT_FORWARD_DECLARE_CLASS(QSqlDatabase)
-//QT_FORWARD_DECLARE_CLASS(QSqlQuery)
-//QT_FORWARD_DECLARE_CLASS(QSqlError)
+#include <QSqlDriver>
+#include <QStringList>
+
+#include <functional>
+#include <memory>
 
 QT_FORWARD_DECLARE_CLASS(Selector)
 QT_FORWARD_DECLARE_CLASS(Inserter)
 QT_FORWARD_DECLARE_CLASS(Deleter)
 QT_FORWARD_DECLARE_CLASS(Updater)
+QT_FORWARD_DECLARE_CLASS(QSqlError)
 
-/*!
- * \brief The Query class
- * is the prime class, that manages everything and creates query classes.
- * Naming is not best perhaps, it shares a connection, performs SQL and
- * provides access to all the other rvalue-only generators. They are rvalue-only,
- * because reusing them is undefined in terms of common sense, but you can reuse this Query class.
- * It is designed to be used somewhere locally when needed, opens/closes it's shared connection
- * on construction/destruction. Provides all the basics, CRUD + transactions. It is supposed
- * that all tables have primary key, not that it won't work without those, but the classes were
- * tesed on the data where they exist, use-case was the similar.
- *
- * Best Practice(qsqldatabase copy will be released in descontructor):
- * 1.Construct query with anonymous temp object :Query(table_name).select()...
- * 2.Construct query within {}
- *   {
- *       Query query(table_name);
- *       query.dothings_1;
- *       query.dothings_2;
- *       ...
- *   }
- *  3.Manually call Query::release after query use
- */
+namespace gz::database {
+class TransactionContext;
+}
 
 class Query
 {
     Q_DISABLE_COPY(Query)
 public:
-    /*!
-     * \brief Query     -- constructor, opens db connection, throws std::runtime_error if database was not opened
-     * \param tableName -- name of the table to be used in the current set of queries
-     * \param pkey      -- primary key name, in case Qt will not be able to determine it
-     */
-    Query(const QString& tableName = QString(), const QString& pkey = QString());
-
-    /*!
-     * \brief ~Query    -- note: the destructors closes the shared connection
-     */
+    Query(const QString& tableName = {}, const QString& primaryKey = {});
+    Query(gz::database::TransactionContext& transaction,
+          const QString& tableName = {}, const QString& primaryKey = {});
     ~Query();
 
     Query(Query&&) noexcept;
     Query& operator=(Query&& other) noexcept;
 
-    /*!
-     * \brief setQueryLoggingEnabled -- globally enables debug logging of SQL queries via qDebug()
-     * \param enabled                -- logging enabled/disabled
-     */
     static void setQueryLoggingEnabled(bool enabled);
 
-    /*!
-     * \brief select    -- creates SELECT query generator
-     * \param fields    -- column names in SELECT ... FROM
-     * \return          -- select generator
-     */
-    Selector select(const QStringList& fields = QStringList()) const;
-
-    /*!
-     * \brief insert    -- creates INSERT query generator
-     * \param fields    -- column names in INSERT INTO tbl (...)
-     * \return          -- insert query generator
-     */
+    Selector select(const QStringList& fields = {}) const;
     Inserter insert(const QStringList& fields) const;
+    Deleter delete_(OP::Clause&& whereClause) const;
+    Updater update(const QVariantMap& updateValues) const;
 
-    /*!
-     * \brief delete_       -- creates DELETE query generator
-     * \param whereClause   -- "WHERE ..." clause (see OP namespace for details)
-     * \return              -- delete query generator
-     */
-    Deleter  delete_(OP::Clause&& whereClause) const;
+    [[nodiscard]] gz::database::DatabaseQueryResult execute(
+        const gz::database::SqlStatement& statement) const;
 
-    /*!
-     * \brief update        -- creates UPDATE query generator
-     * \param updateValues  -- map of [column : value] to be set
-     * \return              -- update query generator
-     */
-    Updater  update(const QVariantMap& updateValues) const;
-
-    /*!
-     * \brief transact      -- executes the given commands in a trancation
-     * \param operations    -- some callable, containing queries' execution
-     * \return              -- success/failure of the transaction
-     */
-    bool     transact(std::function<void()>&& operations);
-
-    /*!
-     * \brief release       -- release current connection to connection pool
-     * \param none
-     * \return              -- void
-     */
+    // Kept for source compatibility. Prefer TransactionContext for new code.
+    bool transact(std::function<void()>&& operations);
     void release() const;
 
-    /*!
-     * \brief hasFeature    -- whether driver support feature
-     * \param none          -- QSqlDriver::DriverFeature
-     * \return              -- bool
-     */
-    bool hasFeature(QSqlDriver::DriverFeature feature) const;
-public:
-    /*!
-     * \brief performSQL -- performs *raw* SQL, because not all use-cases can be covered
-     *  in the current library implementation in principle. Also used internally by the generators.
-     * \param sql        -- string with SQL query to be executed
-     * \return           -- Qt's query object with the state of the query
-     */
-    QSqlQuery performSQL(const QString& sql) const;
-
-    /*!
-     * \brief lastError -- wrapper method for obtaining last error of the last query
-     * \return          -- last QSqlQuery's lastError()
-     */
-    QSqlError lastError() const;
-
-    /*!
-     * \brief hasError -- convenience method th check if last query had any errors while executed
-     * \return         -- ok/failure
-     */
-    bool hasError() const;
-
-    /*!
-     * \brief tableName -- name of the table, chosen as primary queries' target
-     * \return          -- name of the table, of course
-     */
-    QString tableName() const;
-
-    /*!
-     * \brief primaryKeyName -- name of the primary key column, set for the chosen table
-     * \return               -- primary key column name
-     */
-    QString primaryKeyName() const;
-
-    /*!
-     * \brief columnNames   -- list of columns' names of the the chosen table
-     * \return              -- returns as described above
-     */
-    QStringList columnNames() const;
-
-    /*!
-     * \brief tableColumnNames  -- helper method, can get a list of column's names for arbitrary existing table
-     * \param tableName         -- name of the table to be examined
-     * \return                  -- returns as supposed
-     */
-    QStringList tableColumnNames(const QString& tableName) const;
+    [[nodiscard]] bool hasFeature(QSqlDriver::DriverFeature feature) const;
+    [[nodiscard]] QSqlError lastError() const;
+    [[nodiscard]] gz::database::DatabaseError error() const;
+    [[nodiscard]] qint64 rowsAffected() const;
+    [[nodiscard]] bool hasError() const;
+    [[nodiscard]] QString tableName() const;
+    [[nodiscard]] QString primaryKeyName() const;
+    [[nodiscard]] QStringList columnNames() const;
+    [[nodiscard]] QStringList tableColumnNames(const QString& tableName) const;
 
 private:
     static bool LOG_QUERIES;
-
-private:
     struct QueryPrivate;
     std::unique_ptr<QueryPrivate> m_impl;
 };

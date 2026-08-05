@@ -8,12 +8,15 @@ qt_add_library(database_base STATIC
     inserter.h
     query.cpp
     query.h
+    sqlstatement.h
     scopeddatabaseconnection.cpp
     scopeddatabaseconnection.h
     selector.cpp
     selector.h
     updater.cpp
     updater.h
+    transactioncontext.cpp
+    transactioncontext.h
     where.cpp
     where.h
 )

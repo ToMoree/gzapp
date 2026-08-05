@@ -1,10 +1,5 @@
 #include "inserter.h"
 #include "query.h"
-#include "where.h"
-
-#include <QSqlQuery>
-#include <QSqlError>
-
 #include <utility>
 
 struct Inserter::InserterPrivate
@@ -53,21 +48,20 @@ InserterPerformer InserterPerformer::values(const QVariantList& data) &&
     return std::move(*this);
 }
 
-QList<int> InserterPerformer::perform() &&
+QList<QVariant> InserterPerformer::perform() &&
 {
-    QList<int> result;
+    QList<QVariant> result;
 
     QStringList valueTail;
+    QVariantList bindings;
     for(const QVariantList& dataTuple : std::as_const(impl->m_data))
     {
         if (dataTuple.size() != impl->m_fields.size()) {
             return result;
         }
-        QStringList vBlock;
-        for(const QVariant& value : dataTuple)
-            vBlock << OP::Clause::escapeValue(value);
-
-        valueTail << QString("(%1)").arg(vBlock.join(','));
+        valueTail << QString("(%1)")
+                         .arg(QStringList(dataTuple.size(), QStringLiteral("?")).join(','));
+        bindings.append(dataTuple);
     }
 
     const QString sql = Inserter::INSERT_SQL
@@ -76,10 +70,11 @@ QList<int> InserterPerformer::perform() &&
                          valueTail.join(','),
                          impl->m_query->primaryKeyName());
 
-    QSqlQuery q = impl->m_query->performSQL(sql);
-
-    while(q.next()){
-        result.append(q.value(0).toInt());
+    const auto execution = impl->m_query->execute({sql, bindings});
+    for (const QVariantList& row : execution.rowValues) {
+        if (!row.isEmpty()) {
+            result.append(row.first());
+        }
     }
 
     return result;

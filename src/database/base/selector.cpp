@@ -1,8 +1,6 @@
 #include "selector.h"
 #include "query.h"
 
-#include <QSqlQuery>
-#include <QSqlRecord>
 #include <QSet>
 
 #include <utility>
@@ -31,7 +29,7 @@ struct Selector::SelectorPrivate
     const Query*        m_query;
     QStringList         m_fields;
 
-    QString             m_where;
+    gz::database::SqlStatement m_where;
     QString             m_limit;
     QString             m_order;
 
@@ -64,8 +62,8 @@ struct Selector::SelectorPrivate
                                  : part.m_joinTable)
                             .arg(fieldName);
                     // hacky a bit, but IT WORKS
-                    m_where.replace(fieldName, resolutionFieldName);
-                    m_where.replace('.', "\".\"");
+                    m_where.sql.replace(fieldName, resolutionFieldName);
+                    m_where.sql.replace('.', "\".\"");
                     m_fields.replace(i, resolutionFieldName);
                 }
             }
@@ -121,7 +119,7 @@ Selector Selector::join(const QString& otherTable, const std::pair<QString, QStr
 
 Selector Selector::where(OP::Clause&& clause) &&
 {
-    impl->m_where = std::move(clause).getSQl();
+    impl->m_where = std::move(clause).statement();
     return std::move(*this);
 }
 
@@ -179,11 +177,13 @@ QVariant Selector::perform() &&
             .arg(impl->m_fields.join(", "),
                  impl->m_query->tableName(),
                  impl->getJoinTail(),
-                 impl->m_where.isEmpty() ? "True" : impl->m_where,
+                 impl->m_where.sql.isEmpty() ? "True" : impl->m_where.sql,
                  tail.join(" "));
 
-    QSqlQuery q = impl->m_query->performSQL(sql);
-    QSqlRecord r = q.record();
+    const auto queryResult = impl->m_query->execute({sql, impl->m_where.bindings});
+    if (!queryResult.success) {
+        return result;
+    }
 
     if(impl->m_retType >= RET_TYPE_MAX){
         impl->m_retType = RET_TYPE_ARRAY_MAP;
@@ -191,29 +191,25 @@ QVariant Selector::perform() &&
 
     switch (impl->m_retType) {
     case RET_TYPE_VALUE:{
-        q.next();
-        if(r.count()){
-            result = q.value(0);
+        if (!queryResult.rowValues.isEmpty() && !queryResult.rowValues.first().isEmpty()) {
+            result = queryResult.rowValues.first().first();
         }
         break;
     }
     case RET_TYPE_ARRAY_VALUE:{
         QVariantList ret;
-        while(q.next()){
-            ret.append(q.value(0));
+        for (const QVariantList& row : queryResult.rowValues) {
+            if (!row.isEmpty()) {
+                ret.append(row.first());
+            }
         }
         result = ret;
         break;
     }
     case RET_TYPE_ARRAY_ARRAY:{
         QVariantList arrayArray;
-        while(q.next()){
-            QVariantList array;
-            for(int i = 0; i < r.count(); ++i){
-                array.append(q.value(i));
-            }
-            //nest list instead of merge
-            arrayArray.insert(arrayArray.size(), array);
+        for (const QVariantList& row : queryResult.rowValues) {
+            arrayArray.append(row);
         }
         result = arrayArray;
         break;
@@ -221,24 +217,15 @@ QVariant Selector::perform() &&
 
     case RET_TYPE_ARRAY_MAP:{
         QVariantList arrayMap;
-        while(q.next()){
-            QVariantMap map;
-            for(int i = 0; i < r.count(); ++i){
-                map.insert(r.fieldName(i), q.value(i));
-            }
-            arrayMap.append(map);
+        for (const QVariantMap& row : queryResult.rows) {
+            arrayMap.append(row);
         }
         result = arrayMap;
         break;
     }
 
     case RET_TYPE_MAP:{
-        QVariantMap map;
-        q.next();
-        for(int i = 0; i < r.count(); ++i){
-            map.insert(r.fieldName(i), q.value(i));
-        }
-        result = map;
+        result = queryResult.rows.isEmpty() ? QVariantMap{} : queryResult.rows.first();
         break;
     }
 

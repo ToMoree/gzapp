@@ -3,6 +3,10 @@
 #include <QString>
 #include <QVariant>
 
+#include <utility>
+
+#include "sqlstatement.h"
+
 /*!
  * Here goes a namespase of helpers that implement "WHERE ..." support
  * in all the generators. Can be extended with other conditions, perhaps.
@@ -26,8 +30,10 @@ public:
      * \param op        -- clause operation (=,>,<, IN, etc.)
      * \param value     -- value in the clause
      */
-    Clause(const QString& field, const QString& op, const QString& value)
-        : m_sql(QString("\"%1\" %2 %3").arg(field, op, value))
+    Clause(const QString& field, const QString& op, const QString& value,
+           QVariantList bindings = {})
+        : m_statement{QString("\"%1\" %2 %3").arg(field, op, value),
+                      std::move(bindings)}
     { }
 
     /*!
@@ -48,25 +54,11 @@ public:
      */
     Clause operator||(Clause&& other) &&;
 
-    /*!
-     * \brief getSQl    -- returns the curently generated SQL
-     * \return          -- string with the accumulated clause
-     */
-    QString getSQl() &&;
-
-    /*!
-     * \brief escapeValue   -- escapes values due to database rules. Honestly taken from
-     * the QSqlDriver class (same idea, written in a more simple way). Has not been tested fully,
-     * the target was PostgreSQL, so binary data may not be supported by other DB engines. It's not
-     * only used by the clauses, also internally used in other generators.
-     * DB identifiers are just escaped like "id" everywhere through the code.
-     * \param value         -- value to be escaped propely
-     * \return              -- string represetnation of the value to be used
-     */
-    static QString escapeValue(const QVariant& value);
+    // Returns the SQL template and its independently stored binding values.
+    gz::database::SqlStatement statement() &&;
 
 private:
-    QString     m_sql;
+    gz::database::SqlStatement m_statement;
 };
 
 /*!

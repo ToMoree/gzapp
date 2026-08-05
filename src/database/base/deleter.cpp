@@ -1,18 +1,15 @@
 #include "deleter.h"
 #include "query.h"
 
-#include <QSqlQuery>
-#include <QSqlError>
-
 struct Deleter::DeleterPrivate
 {
     DeleterPrivate(const Query *q, OP::Clause&& whereClause)
         : m_query(q)
-        , m_where{std::move(whereClause).getSQl()}
+        , m_where{std::move(whereClause).statement()}
     {}
 
     const Query*        m_query;
-    QString             m_where;
+    gz::database::SqlStatement m_where;
 };
 
 const QString Deleter::DELETE_SQL { "DELETE FROM %1 WHERE %2;" };
@@ -32,8 +29,8 @@ bool Deleter::perform() &&
 {
     const QString sql = Deleter::DELETE_SQL
                     .arg(impl->m_query->tableName())
-                    .arg(impl->m_where.isEmpty() ? "True" : impl->m_where);
+                    .arg(impl->m_where.sql.isEmpty() ? "True" : impl->m_where.sql);
 
-    QSqlQuery q = impl->m_query->performSQL(sql);
-    return q.numRowsAffected() > 0;
+    const auto result = impl->m_query->execute({sql, impl->m_where.bindings});
+    return result.success && result.rowsAffected > 0;
 }

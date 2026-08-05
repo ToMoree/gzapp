@@ -78,7 +78,7 @@ public:
      * \return          -- list of inserted records' ids  or empty list on failure,
      * also check Query's hasError() if you want to ensure the result
      */
-    QList<int> perform() &&;
+    QList<QVariant> perform() &&;
 
 private:
     std::unique_ptr<Inserter::InserterPrivate> impl;

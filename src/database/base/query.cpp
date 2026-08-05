@@ -1,54 +1,77 @@
 #include "query.h"
 
-#include "selector.h"
-#include "inserter.h"
 #include "deleter.h"
+#include "inserter.h"
+#include "selector.h"
+#include "transactioncontext.h"
 #include "updater.h"
 
+#include <QDebug>
 #include <QSqlDatabase>
-#include <QSqlRecord>
-#include <QSqlQuery>
 #include <QSqlError>
 #include <QSqlIndex>
-#include <QUuid>
+#include <QSqlQuery>
+#include <QSqlRecord>
 
-#include <QDebug>
-
-#include <stdexcept>
 #include <utility>
+
+using gz::database::DatabaseError;
+using gz::database::DatabaseErrorCode;
+using gz::database::DatabaseQueryResult;
+using gz::database::SqlStatement;
+using gz::database::TransactionContext;
 
 struct Query::QueryPrivate
 {
-    QueryPrivate(const QString& tableName, const QString& pkey)
-        : m_DB(DB_CNT_POOL->getSqlDatabase())
+    QueryPrivate(QSqlDatabase database, bool ownsConnection,
+                 TransactionContext* transaction, const QString& tableName,
+                 const QString& primaryKey)
+        : m_database(std::move(database))
+        , m_ownsConnection(ownsConnection)
+        , m_transaction(transaction)
         , m_tableName(tableName)
     {
-        if (!m_DB.isOpen()){
-            if (!m_DB.open())
-                throw std::runtime_error("Database was not opened! =(");
+        if (!m_database.isValid() || !m_database.isOpen()) {
+            m_error = {DatabaseErrorCode::Connection,
+                       QStringLiteral("Database connection is unavailable")};
+            return;
         }
 
-        m_pkey = pkey.isEmpty() ? m_DB.primaryIndex(m_tableName).fieldName(0) : pkey;
-
-        QSqlRecord columns = m_DB.record(m_tableName);
-        for(int i = 0; i < columns.count(); ++i)
-            m_columnNames << columns.fieldName(i);
+        m_primaryKey = primaryKey.isEmpty()
+            ? m_database.primaryIndex(m_tableName).fieldName(0)
+            : primaryKey;
+        const QSqlRecord columns = m_database.record(m_tableName);
+        for (int index = 0; index < columns.count(); ++index) {
+            m_columnNames.append(columns.fieldName(index));
+        }
     }
 
-    QSqlDatabase    m_DB{};
-    QString         m_tableName{};
-    QString         m_pkey{};
-    QStringList     m_columnNames{};
-    QSqlError       m_lastError{};
+    QSqlDatabase m_database;
+    bool m_ownsConnection = false;
+    TransactionContext* m_transaction = nullptr;
+    QString m_tableName;
+    QString m_primaryKey;
+    QStringList m_columnNames;
+    QSqlError m_lastSqlError;
+    DatabaseError m_error;
+    qint64 m_rowsAffected = 0;
+    bool m_legacyTransaction = false;
 };
 
-bool Query::LOG_QUERIES { false };
+bool Query::LOG_QUERIES = false;
 
-/**********************************************************************************/
+Query::Query(const QString& tableName, const QString& primaryKey)
+    : m_impl(std::make_unique<QueryPrivate>(DB_CNT_POOL->getSqlDatabase(), true,
+                                            nullptr, tableName, primaryKey))
+{
+}
 
-Query::Query(const QString& tableName, const QString& pkey)
-    : m_impl(new QueryPrivate(tableName, pkey))
-{ }
+Query::Query(TransactionContext& transaction, const QString& tableName,
+             const QString& primaryKey)
+    : m_impl(std::make_unique<QueryPrivate>(transaction.database(), false,
+                                            &transaction, tableName, primaryKey))
+{
+}
 
 Query::~Query()
 {
@@ -68,122 +91,162 @@ Query& Query::operator=(Query&& other) noexcept
 
 void Query::setQueryLoggingEnabled(bool enabled)
 {
-    Query::LOG_QUERIES = enabled;
+    LOG_QUERIES = enabled;
 }
 
-QSqlQuery Query::performSQL(const QString& sql) const
+DatabaseQueryResult Query::execute(const SqlStatement& statement) const
 {
-    QSqlQuery sqlQuery(m_impl->m_DB);
-    sqlQuery.exec(sql);
+    if (!m_impl->m_database.isValid() || !m_impl->m_database.isOpen()) {
+        m_impl->m_error = {DatabaseErrorCode::Connection,
+                           QStringLiteral("Database connection is unavailable")};
+        return DatabaseQueryResult::failed(m_impl->m_error.code,
+                                           m_impl->m_error.message);
+    }
+    if (m_impl->m_transaction) {
+        if (!m_impl->m_transaction->isActive()) {
+            const DatabaseError transactionError = m_impl->m_transaction->error();
+            const DatabaseError error = transactionError.isError()
+                ? transactionError
+                : DatabaseError{DatabaseErrorCode::Transaction,
+                                QStringLiteral("Transaction is not active")};
+            m_impl->m_error = error;
+            return DatabaseQueryResult::failed(error.code, error.message);
+        }
+        if (m_impl->m_transaction->error().isError()) {
+            m_impl->m_error = m_impl->m_transaction->error();
+            return DatabaseQueryResult::failed(m_impl->m_error.code,
+                                               m_impl->m_error.message);
+        }
+    }
 
-    if (Query::LOG_QUERIES)
-        qDebug() << sqlQuery.lastQuery();
+    QSqlQuery query(m_impl->m_database);
+    if (!query.prepare(statement.sql)) {
+        m_impl->m_lastSqlError = query.lastError();
+    } else {
+        for (const QVariant& binding : statement.bindings) {
+            query.addBindValue(binding);
+        }
+        query.exec();
+        m_impl->m_lastSqlError = query.lastError();
+    }
 
-    m_impl->m_lastError = sqlQuery.lastError();
-    return sqlQuery;
-}
+    if (LOG_QUERIES) {
+        qDebug() << statement.sql << statement.bindings;
+    }
 
-QSqlError Query::lastError() const
-{
-    return m_impl->m_lastError;
-}
+    if (m_impl->m_lastSqlError.isValid()) {
+        const DatabaseError error{DatabaseErrorCode::Query,
+                                  m_impl->m_lastSqlError.text()};
+        if (!m_impl->m_error.isError() || !m_impl->m_legacyTransaction) {
+            m_impl->m_error = error;
+        }
+        if (m_impl->m_transaction) {
+            m_impl->m_transaction->recordFailure(error);
+            m_impl->m_error = m_impl->m_transaction->error();
+        }
+        return DatabaseQueryResult::failed(m_impl->m_error.code,
+                                           m_impl->m_error.message);
+    }
 
-bool Query::hasError() const
-{
-    return m_impl->m_lastError.isValid();
-}
-
-QString Query::tableName() const
-{
-    return m_impl->m_tableName;
-}
-
-QString Query::primaryKeyName() const
-{
-    return m_impl->m_pkey;
-}
-
-QStringList Query::columnNames() const
-{
-    return m_impl->m_columnNames;
-}
-
-QStringList Query::tableColumnNames(const QString& tableName) const
-{
-    QStringList result;
-
-    QSqlRecord columns = m_impl->m_DB.record(tableName);
-    for(int i=0; i < columns.count(); ++i)
-        result << columns.fieldName(i);
-
+    if (!m_impl->m_legacyTransaction) {
+        m_impl->m_error = {};
+    }
+    DatabaseQueryResult result;
+    result.success = true;
+    result.lastInsertId = query.lastInsertId();
+    const QSqlRecord record = query.record();
+    for (int index = 0; index < record.count(); ++index) {
+        result.columnNames.append(record.fieldName(index));
+    }
+    while (query.next()) {
+        QVariantMap row;
+        QVariantList values;
+        for (int index = 0; index < record.count(); ++index) {
+            row.insert(record.fieldName(index), query.value(index));
+            values.append(query.value(index));
+        }
+        result.rowValues.append(std::move(values));
+        result.rows.append(std::move(row));
+    }
+    m_impl->m_rowsAffected = query.numRowsAffected();
+    result.rowsAffected = m_impl->m_rowsAffected;
     return result;
 }
 
 Selector Query::select(const QStringList& fields) const
 {
-    if(tableName().isEmpty()){
-        qDebug()<<"ERROR:" << "select with empty table name.";
-    }
     return Selector(this, fields);
 }
 
 Inserter Query::insert(const QStringList& fields) const
 {
-    if(tableName().isEmpty()){
-        qDebug()<<"ERROR:" << "insert with empty table name.";
-    }
     return Inserter(this, fields);
 }
 
 Deleter Query::delete_(OP::Clause&& whereClause) const
 {
-    if(tableName().isEmpty()){
-        qDebug()<<"ERROR:" << "delete_ with empty table name.";
-    }
-    return Deleter(this, std::forward<OP::Clause>(whereClause));
+    return Deleter(this, std::move(whereClause));
 }
 
 Updater Query::update(const QVariantMap& updateValues) const
 {
-    if(tableName().isEmpty()){
-        qDebug()<<"ERROR:" << "update with empty table name.";
-    }
     return Updater(this, updateValues);
 }
 
-bool Query::transact(std::function<void ()>&& operations)
+bool Query::transact(std::function<void()>&& operations)
 {
-    bool result;
-
-    if (m_impl->m_DB.transaction()){
-        std::move(operations)();
-
-        if (hasError()){
-            m_impl->m_DB.rollback();
-            result = false;
-        }
-        else
-            result = m_impl->m_DB.commit();
-    }
-    else
+    m_impl->m_error = {};
+    m_impl->m_legacyTransaction = true;
+    if (!m_impl->m_database.transaction()) {
+        m_impl->m_legacyTransaction = false;
+        m_impl->m_error = {DatabaseErrorCode::Transaction,
+                           m_impl->m_database.lastError().text()};
         return false;
+    }
 
-    return result;
+    std::move(operations)();
+    const bool failed = m_impl->m_error.isError();
+    const bool completed = failed ? m_impl->m_database.rollback()
+                                  : m_impl->m_database.commit();
+    m_impl->m_legacyTransaction = false;
+    if (!completed && !m_impl->m_error.isError()) {
+        m_impl->m_error = {DatabaseErrorCode::Transaction,
+                           m_impl->m_database.lastError().text()};
+    }
+    return !failed && completed;
 }
 
 void Query::release() const
 {
-    if (!m_impl || !m_impl->m_DB.isValid()) {
+    if (!m_impl || !m_impl->m_database.isValid() || !m_impl->m_ownsConnection) {
         return;
     }
-
-    const QString connectionName = m_impl->m_DB.connectionName();
-    m_impl->m_DB = QSqlDatabase();
+    const QString connectionName = m_impl->m_database.connectionName();
+    m_impl->m_database = {};
     DB_CNT_POOL->release(connectionName);
+    m_impl->m_ownsConnection = false;
 }
 
 bool Query::hasFeature(QSqlDriver::DriverFeature feature) const
 {
-    return m_impl && m_impl->m_DB.driver()
-        && m_impl->m_DB.driver()->hasFeature(feature);
+    return m_impl && m_impl->m_database.driver()
+        && m_impl->m_database.driver()->hasFeature(feature);
+}
+
+QSqlError Query::lastError() const { return m_impl->m_lastSqlError; }
+DatabaseError Query::error() const { return m_impl->m_error; }
+qint64 Query::rowsAffected() const { return m_impl->m_rowsAffected; }
+bool Query::hasError() const { return m_impl->m_error.isError(); }
+QString Query::tableName() const { return m_impl->m_tableName; }
+QString Query::primaryKeyName() const { return m_impl->m_primaryKey; }
+QStringList Query::columnNames() const { return m_impl->m_columnNames; }
+
+QStringList Query::tableColumnNames(const QString& tableName) const
+{
+    QStringList result;
+    const QSqlRecord columns = m_impl->m_database.record(tableName);
+    for (int index = 0; index < columns.count(); ++index) {
+        result.append(columns.fieldName(index));
+    }
+    return result;
 }
