@@ -1,13 +1,18 @@
 #pragma once
 
 #include "database/base/databaseresult.h"
-#include "database/sp_call/activeprojectrepository.h"
-#include "database/sp_call/patternrepository.h"
 #include "domain/activeproject.h"
 #include "domain/progressnavigator.h"
 
 #include <functional>
 #include <optional>
+
+namespace gz::database {
+
+class ActiveProjectRepository;
+class PatternRepository;
+
+} // namespace gz::database
 
 namespace gz::application {
 

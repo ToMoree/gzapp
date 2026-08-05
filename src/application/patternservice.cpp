@@ -1,5 +1,6 @@
 #include "application/patternservice.h"
 
+#include "database/sp_call/patternrepository.h"
 #include "domain/patternvalidator.h"
 
 #include <QDateTime>

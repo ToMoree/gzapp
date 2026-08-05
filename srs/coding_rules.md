@@ -133,7 +133,8 @@ if (pattern.isValid()) {
 依赖方向为：
 
 ```text
-QML -> viewmodel -> model/application -> domain/database
+QML -> viewmodel -> model -> application -> database/sp_call -> database/base
+                              -> domain
 database/sp_call -> database/base
 app -> 各层装配
 ```
@@ -143,7 +144,8 @@ app -> 各层装配
 - `application`：业务用例和事务意图，不依赖 QML 控件；
 - `database/base`：连接和通用 SQL 能力，不知道 Pattern、Project 等业务概念；
 - `database/sp_call`：业务 Repository 和具体持久化操作，优先通过 `database/base` 的通用查询与事务接口完成；
-- `presentation/model`：组织界面所需业务状态，不包含原始 SQL；
+- `presentation/model`：组织界面所需业务状态，只调用 `application` Service，并读取其返回的
+  `domain` 值类型；不得直接依赖 Repository、`database/base`、`QSqlQuery` 或 SQL；
 - `presentation/viewmodel`：暴露 `Q_PROPERTY`、信号和 `Q_INVOKABLE`，不承担持久化细节；
 - `app`：启动、依赖装配、QML 类型注册和平台生命周期接入；
 - QML 不直接访问数据库、Repository 或全局服务定位器。

@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线、数据库层和 application 服务已实现，表现层待实现
-版本：0.9
+状态：MVP 技术基线、数据库层、application 服务和 ProjectExecutionModel 已实现
+版本：1.0
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -56,7 +56,7 @@ C++ presentation/viewmodel
           ↓
 presentation/model
           ↓
-application + domain
+application
           ↓
 database/sp_call
           ↓
@@ -71,7 +71,8 @@ SQLite 数据库与 App 私有图片目录
 
 - QML 负责布局、视觉状态、动画、导航和用户输入；
 - `presentation/viewmodel` 使用 `QObject`、`Q_PROPERTY`、属性变更信号和 `Q_INVOKABLE` 方法向 QML 暴露状态与操作；
-- `presentation/model` 组织业务流程和列表数据，调用 `application` 业务封装及 `database/sp_call`，但不直接拼接 SQL；
+- `presentation/model` 组织业务流程和列表数据，只调用 `application` Service，并读取其返回的
+  `domain` 值类型；不得直接依赖 Repository、`database/base`、`QSqlQuery` 或 SQL；
 - `QAbstractListModel` 及其他面向界面组织数据的 C++ Model 放在 `presentation/model`；
 - C++ 类型注册到 QML 类型系统，不把 context property 作为默认集成方式；
 - QML 不包含 SQL、持久化事务或 Project 推进算法。
@@ -117,7 +118,8 @@ database/base 安全参数绑定
   → App 启动数据库初始化
   → MigrationManager 接入启动流程
   → PatternService / ProjectService（已完成）
-  → presentation/model（下一阶段）
+  → ProjectExecutionModel（已完成）
+  → HomeModel / PatternEditorModel（下一阶段）
   → ViewModel
   → QML 页面
 ```
@@ -194,6 +196,6 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；
-- ViewModel 与 presentation/model 的具体类边界；
+- Home、Pattern 编辑相关 Model 与 ViewModel 的具体类边界；
 - 日志、崩溃诊断和本地数据导出策略；
 - 持续集成环境及 Android 签名发布流程。

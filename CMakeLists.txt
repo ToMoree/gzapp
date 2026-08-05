@@ -30,6 +30,7 @@ add_subdirectory(src/database/base)
 add_subdirectory(src/database/migration)
 add_subdirectory(src/database/sp_call)
 add_subdirectory(src/application)
+add_subdirectory(src/presentation/model)
 add_subdirectory(src/app)
 
 if(GZAPP_BUILD_DB_EXAMPLE)

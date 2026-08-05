@@ -1,5 +1,7 @@
 #include "application/patternservice.h"
 #include "application/projectservice.h"
+#include "database/sp_call/activeprojectrepository.h"
+#include "database/sp_call/patternrepository.h"
 
 #include <QtTest>
 

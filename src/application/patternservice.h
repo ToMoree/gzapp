@@ -1,10 +1,15 @@
 #pragma once
 
 #include "database/base/databaseresult.h"
-#include "database/sp_call/patternrepository.h"
 #include "domain/pattern.h"
 
 #include <functional>
+
+namespace gz::database {
+
+class PatternRepository;
+
+} // namespace gz::database
 
 namespace gz::application {
 

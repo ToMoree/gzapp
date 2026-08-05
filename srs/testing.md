@@ -1,7 +1,7 @@
 # 测试策略
 
-状态：正式 App 冒烟、根 CMake、application、domain 与数据库测试门禁已建立
-版本：0.9
+状态：正式 App 冒烟、根 CMake、ProjectExecutionModel、application、domain 与数据库测试门禁已建立
+版本：1.0
 更新日期：2026-08-05
 
 ## 1. 当前策略
@@ -20,7 +20,8 @@
 - Step 计时开始、暂停、恢复、停止和重新开始累加，以及首步跳步的状态转换；
 - `util` 的 JSON 序列化、反序列化和错误输入；
 - `application` 的 PatternService、ProjectService 业务分支；
-- `presentation/model` 的业务组织、成功与失败状态；
+- `presentation/model` 的业务组织、成功与失败状态；`ProjectExecutionModel` 必须覆盖加载、
+  推进边界、跳步、计时展示、保存失败保持旧状态以及完成和放弃；
 - `presentation/viewmodel` 的初始属性、属性更新、`QSignalSpy` 信号次数和 `Q_INVOKABLE` 委托行为。
 
 单元测试不得连接真实用户数据库或依赖 Android 设备。
@@ -77,6 +78,7 @@ SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级�
   `rowsAffected`、多表事务和中间失败回滚测试，才能开始 Repository 迁移；
 - 三个 Repository 必须逐个迁移；每完成一个都运行全部数据库集成测试，不允许等三个全部替换后再统一验证；
 - Repository 门禁全部通过后，才进入 App 初始化、MigrationManager 启动接入和上层模块实现；
+- `ProjectExecutionModel` 发生变化时，必须运行 `project_execution_model_tests`；
 - 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
   `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。

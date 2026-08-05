@@ -20,10 +20,10 @@ This directory is the project's source of truth for product and engineering deci
 | `product.md` | MVP definition accepted, v0.8 |
 | `requirements.md` | MVP scope and step timing accepted, v0.7 |
 | `user_flows.md` | MVP UX, timing and first-step jump accepted, v0.5 |
-| `architecture.md` | MVP source structure, timing lifecycle and application services implemented, v0.9 |
+| `architecture.md` | Application services and ProjectExecutionModel implemented, v1.0 |
 | `data_model.md` | Schema v2 and Step execution state persistence implemented, v0.6 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
-| `testing.md` | App smoke, application services, timing, database and domain test gates established, v0.9 |
+| `testing.md` | App smoke, Project model, application, database and domain test gates established, v1.0 |
 
 ## Maintenance Rules
 
