@@ -21,6 +21,105 @@ QSet<QString> snapshotAssetKeys(const domain::PatternSnapshot& snapshot)
     return keys;
 }
 
+QString statusToString(domain::StepExecutionStatus status)
+{
+    switch (status) {
+    case domain::StepExecutionStatus::Active:
+        return QStringLiteral("active");
+    case domain::StepExecutionStatus::Completed:
+        return QStringLiteral("completed");
+    case domain::StepExecutionStatus::Skipped:
+        return QStringLiteral("skipped");
+    }
+    return {};
+}
+
+bool statusFromString(const QString& value, domain::StepExecutionStatus& status)
+{
+    if (value == QStringLiteral("active")) {
+        status = domain::StepExecutionStatus::Active;
+        return true;
+    }
+    if (value == QStringLiteral("completed")) {
+        status = domain::StepExecutionStatus::Completed;
+        return true;
+    }
+    if (value == QStringLiteral("skipped")) {
+        status = domain::StepExecutionStatus::Skipped;
+        return true;
+    }
+    return false;
+}
+
+QString currentStepId(const domain::PatternSnapshot& snapshot,
+                      const domain::ProjectProgress& progress)
+{
+    return snapshot.rounds.at(progress.roundIndex).steps.at(progress.stepIndex).id;
+}
+
+bool validStepStates(const domain::ActiveProject& project)
+{
+    QSet<QString> snapshotStepIds;
+    for (const domain::Round& round : project.patternSnapshot().rounds) {
+        for (const domain::Step& step : round.steps) {
+            snapshotStepIds.insert(step.id);
+        }
+    }
+
+    QSet<QString> stateStepIds;
+    QString activeStepId;
+    int activeCount = 0;
+    for (const domain::StepExecutionState& state : project.stepStates()) {
+        if (state.stepId.isEmpty() || !snapshotStepIds.contains(state.stepId)
+            || stateStepIds.contains(state.stepId) || state.accumulatedElapsedMs < 0
+            || (state.activeStartedAt.has_value() && *state.activeStartedAt < 0)) {
+            return false;
+        }
+        stateStepIds.insert(state.stepId);
+
+        if (state.status == domain::StepExecutionStatus::Active) {
+            ++activeCount;
+            activeStepId = state.stepId;
+            if (!state.hasStarted) {
+                return false;
+            }
+        } else if (state.activeStartedAt.has_value()) {
+            return false;
+        }
+
+        if (state.status == domain::StepExecutionStatus::Completed && !state.hasStarted) {
+            return false;
+        }
+        if (state.status == domain::StepExecutionStatus::Skipped
+            && (state.hasStarted || state.accumulatedElapsedMs != 0)) {
+            return false;
+        }
+    }
+    return activeCount == 1
+        && activeStepId == currentStepId(project.patternSnapshot(), project.progress());
+}
+
+DatabaseWriteResult insertStepStates(Query& query, const domain::ActiveProject& project)
+{
+    qint64 insertedRows = 0;
+    for (const domain::StepExecutionState& state : project.stepStates()) {
+        const QVariant activeStartedAt = state.activeStartedAt.has_value()
+            ? QVariant::fromValue(*state.activeStartedAt)
+            : QVariant(QMetaType::fromType<qint64>());
+        const auto inserted = query.execute({QStringLiteral(
+            "INSERT INTO active_project_step_states("
+            "active_project_id, step_id, status, has_started, accumulated_elapsed_ms, "
+            "active_started_at) VALUES(?, ?, ?, ?, ?, ?)"),
+            {project.id(), state.stepId, statusToString(state.status),
+             state.hasStarted ? 1 : 0, state.accumulatedElapsedMs, activeStartedAt}});
+        if (!inserted.success) {
+            return DatabaseWriteResult::failed(inserted.error.code, inserted.error.message);
+        }
+        insertedRows += inserted.rowsAffected;
+    }
+    return DatabaseWriteResult::succeeded(insertedRows);
+}
+
 DatabaseValueResult<domain::PatternSnapshot> readSnapshot(Query& query,
                                                           const QString& projectId)
 {
@@ -62,7 +161,8 @@ DatabaseWriteResult ActiveProjectRepository::create(const domain::ActiveProject&
     if (!snapshotValidation.isValid() || !progressValidation.isValid()
         || project.id().trimmed().isEmpty() || project.sourcePatternId().trimmed().isEmpty()
         || project.sourcePatternId() != project.patternSnapshot().patternId
-        || project.createdAt() < 0 || project.updatedAt() < project.createdAt()) {
+        || project.createdAt() < 0 || project.updatedAt() < project.createdAt()
+        || !validStepStates(project)) {
         return DatabaseWriteResult::failed(DatabaseErrorCode::InvalidData,
                                            QStringLiteral("Active Project 字段无效"));
     }
@@ -100,6 +200,12 @@ DatabaseWriteResult ActiveProjectRepository::create(const domain::ActiveProject&
         if (!assetInserted.success) {
             return failedFrom(assetInserted);
         }
+    }
+
+    Query stateQuery(transaction, QStringLiteral("active_project_step_states"));
+    const auto statesInserted = insertStepStates(stateQuery, project);
+    if (!statesInserted.success) {
+        return statesInserted;
     }
 
     const auto committed = transaction.commit();
@@ -169,13 +275,98 @@ DatabaseValueResult<domain::ActiveProject> ActiveProjectRepository::load() const
             QStringLiteral("Project 图片资源引用与快照不一致"));
     }
 
+
+    const auto stateRows = query.execute({QStringLiteral(
+        "SELECT step_id, status, has_started, accumulated_elapsed_ms, active_started_at "
+        "FROM active_project_step_states WHERE active_project_id = ?"), {projectId}});
+    if (!stateRows.success) {
+        return DatabaseValueResult<domain::ActiveProject>::failed(stateRows.error.code,
+                                                                  stateRows.error.message);
+    }
+    QList<domain::StepExecutionState> stepStates;
+    stepStates.reserve(stateRows.rows.size());
+    for (const QVariantMap& stateRow : stateRows.rows) {
+        domain::StepExecutionState state;
+        state.stepId = stateRow.value(QStringLiteral("step_id")).toString();
+        if (!statusFromString(stateRow.value(QStringLiteral("status")).toString(),
+                              state.status)) {
+            return DatabaseValueResult<domain::ActiveProject>::failed(
+                DatabaseErrorCode::InvalidData, QStringLiteral("Step 执行状态无效"));
+        }
+        state.hasStarted = stateRow.value(QStringLiteral("has_started")).toBool();
+        state.accumulatedElapsedMs =
+            stateRow.value(QStringLiteral("accumulated_elapsed_ms")).toLongLong();
+        const QVariant startedAt = stateRow.value(QStringLiteral("active_started_at"));
+        if (!startedAt.isNull()) {
+            state.activeStartedAt = startedAt.toLongLong();
+        }
+        stepStates.append(std::move(state));
+    }
+
     domain::ActiveProject project(projectId,
                                   sourcePatternId,
                                   std::move(*snapshotResult.snapshot),
                                   progress,
                                   row.value(QStringLiteral("created_at")).toLongLong(),
-                                  row.value(QStringLiteral("updated_at")).toLongLong());
+                                  row.value(QStringLiteral("updated_at")).toLongLong(),
+                                  std::move(stepStates));
+    if (!validStepStates(project)) {
+        return DatabaseValueResult<domain::ActiveProject>::failed(
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("Active Project Step 状态与当前位置不一致"));
+    }
     return DatabaseValueResult<domain::ActiveProject>::succeeded(std::move(project));
+}
+
+DatabaseWriteResult ActiveProjectRepository::updateExecutionState(
+    const domain::ActiveProject& project) const
+{
+    const domain::ValidationResult validation =
+        domain::PatternValidator::validateProgress(project.patternSnapshot(), project.progress());
+    if (!validation.isValid() || project.id().isEmpty()
+        || project.updatedAt() < project.createdAt() || !validStepStates(project)) {
+        return DatabaseWriteResult::failed(DatabaseErrorCode::InvalidData,
+                                           QStringLiteral("Project 执行状态无效"));
+    }
+
+    TransactionContext transaction;
+    if (!transaction.isActive()) {
+        return DatabaseWriteResult::failed(transaction.error().code,
+                                           transaction.error().message);
+    }
+    Query projectQuery(transaction, QStringLiteral("active_project"), QStringLiteral("id"));
+    const auto updated = projectQuery.execute({QStringLiteral(
+        "UPDATE active_project SET current_round_index = ?, current_step_index = ?, "
+        "current_repeat = ?, updated_at = ? WHERE id = ? AND updated_at <= ?"),
+        {project.progress().roundIndex, project.progress().stepIndex,
+         project.progress().currentRepeat, project.updatedAt(), project.id(),
+         project.updatedAt()}});
+    if (!updated.success) {
+        return failedFrom(updated);
+    }
+    if (updated.rowsAffected != 1) {
+        transaction.rollback();
+        return DatabaseWriteResult::failed(
+            DatabaseErrorCode::Conflict,
+            QStringLiteral("Project 不存在或更新时间倒退"));
+    }
+
+    Query stateQuery(transaction, QStringLiteral("active_project_step_states"));
+    const auto deleted = stateQuery.execute({QStringLiteral(
+        "DELETE FROM active_project_step_states WHERE active_project_id = ?"),
+        {project.id()}});
+    if (!deleted.success) {
+        return failedFrom(deleted);
+    }
+    const auto inserted = insertStepStates(stateQuery, project);
+    if (!inserted.success) {
+        return inserted;
+    }
+
+    const auto committed = transaction.commit();
+    return committed.success
+        ? DatabaseWriteResult::succeeded(updated.rowsAffected)
+        : committed;
 }
 
 DatabaseWriteResult ActiveProjectRepository::updateProgress(
@@ -199,6 +390,33 @@ DatabaseWriteResult ActiveProjectRepository::updateProgress(
         transaction.rollback();
         return DatabaseWriteResult::failed(DatabaseErrorCode::InvalidData,
                                            validation.issues().first().path);
+    }
+
+    const auto currentPosition = query.execute({QStringLiteral(
+        "SELECT current_round_index, current_step_index "
+        "FROM active_project WHERE id = ?"), {projectId}});
+    if (!currentPosition.success) {
+        return failedFrom(currentPosition);
+    }
+    if (currentPosition.rows.size() != 1) {
+        transaction.rollback();
+        return DatabaseWriteResult::failed(DatabaseErrorCode::NotFound,
+                                           QStringLiteral("Active Project 不存在"));
+    }
+    const domain::ProjectProgress storedProgress{
+        currentPosition.rows.first().value(QStringLiteral("current_round_index")).toInt(),
+        currentPosition.rows.first().value(QStringLiteral("current_step_index")).toInt(),
+        1,
+    };
+    const domain::ValidationResult storedValidation =
+        domain::PatternValidator::validateProgress(*snapshotResult.value, storedProgress);
+    if (!storedValidation.isValid()
+        || currentStepId(*snapshotResult.value, storedProgress)
+            != currentStepId(*snapshotResult.value, progress)) {
+        transaction.rollback();
+        return DatabaseWriteResult::failed(
+            DatabaseErrorCode::InvalidData,
+            QStringLiteral("跨 Step 更新必须同时保存执行状态"));
     }
 
     const auto updated = query.execute({QStringLiteral(

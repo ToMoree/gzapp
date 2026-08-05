@@ -11,10 +11,12 @@ namespace gz::database {
 class PatternRepository
 {
 public:
-    [[nodiscard]] DatabaseWriteResult save(const domain::Pattern &pattern) const;
-    [[nodiscard]] DatabaseValueResult<domain::Pattern> load(const QString &patternId) const;
-    [[nodiscard]] DatabaseValueResult<QList<domain::Pattern>> loadAll() const;
-    [[nodiscard]] DatabaseWriteResult remove(const QString &patternId) const;
+    virtual ~PatternRepository() = default;
+    [[nodiscard]] virtual DatabaseWriteResult save(const domain::Pattern &pattern) const;
+    [[nodiscard]] virtual DatabaseValueResult<domain::Pattern> load(
+        const QString &patternId) const;
+    [[nodiscard]] virtual DatabaseValueResult<QList<domain::Pattern>> loadAll() const;
+    [[nodiscard]] virtual DatabaseWriteResult remove(const QString &patternId) const;
 };
 
 } // namespace gz::database

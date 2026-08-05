@@ -34,8 +34,18 @@ DatabaseWriteResult rollbackWithError(QSqlDatabase &database,
 
 DatabaseWriteResult executeMigration(QSqlDatabase &database, int version)
 {
-    const QString resourcePath = QStringLiteral(":/gzapp/database/migrations/%1_initial.sql")
-                                         .arg(version, 3, 10, QLatin1Char('0'));
+    static const QStringList migrationFiles{
+        {},
+        QStringLiteral("001_initial.sql"),
+        QStringLiteral("002_step_execution_state.sql"),
+    };
+    if (version < 1 || version >= migrationFiles.size()) {
+        return DatabaseWriteResult::failed(
+            DatabaseErrorCode::MigrationResource,
+            QStringLiteral("未注册 schema version %1 的迁移资源").arg(version));
+    }
+    const QString resourcePath = QStringLiteral(":/gzapp/database/migrations/%1")
+                                     .arg(migrationFiles.at(version));
     QFile file(resourcePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return DatabaseWriteResult::failed(DatabaseErrorCode::MigrationResource,

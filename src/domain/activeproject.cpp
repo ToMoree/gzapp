@@ -9,13 +9,15 @@ ActiveProject::ActiveProject(QString id,
                              PatternSnapshot patternSnapshot,
                              ProjectProgress progress,
                              qint64 createdAt,
-                             qint64 updatedAt)
+                             qint64 updatedAt,
+                             QList<StepExecutionState> stepStates)
     : m_id(std::move(id))
     , m_sourcePatternId(std::move(sourcePatternId))
     , m_patternSnapshot(std::move(patternSnapshot))
     , m_progress(progress)
     , m_createdAt(createdAt)
     , m_updatedAt(updatedAt)
+    , m_stepStates(std::move(stepStates))
 {
 }
 
@@ -49,9 +51,23 @@ qint64 ActiveProject::updatedAt() const noexcept
     return m_updatedAt;
 }
 
+const QList<StepExecutionState>& ActiveProject::stepStates() const noexcept
+{
+    return m_stepStates;
+}
+
 void ActiveProject::updateProgress(const ProjectProgress &progress, qint64 updatedAt) noexcept
 {
     m_progress = progress;
+    m_updatedAt = updatedAt;
+}
+
+void ActiveProject::updateExecution(ProjectProgress progress,
+                                    QList<StepExecutionState> stepStates,
+                                    qint64 updatedAt) noexcept
+{
+    m_progress = progress;
+    m_stepStates = std::move(stepStates);
     m_updatedAt = updatedAt;
 }
 

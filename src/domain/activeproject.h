@@ -2,6 +2,7 @@
 
 #include "domain/pattern.h"
 #include "domain/projectprogress.h"
+#include "domain/stepexecutionstate.h"
 
 #include <QString>
 #include <QtTypes>
@@ -16,7 +17,8 @@ public:
                   PatternSnapshot patternSnapshot,
                   ProjectProgress progress,
                   qint64 createdAt,
-                  qint64 updatedAt);
+                  qint64 updatedAt,
+                  QList<StepExecutionState> stepStates = {});
 
     [[nodiscard]] const QString &id() const noexcept;
     [[nodiscard]] const QString &sourcePatternId() const noexcept;
@@ -24,8 +26,12 @@ public:
     [[nodiscard]] const ProjectProgress &progress() const noexcept;
     [[nodiscard]] qint64 createdAt() const noexcept;
     [[nodiscard]] qint64 updatedAt() const noexcept;
+    [[nodiscard]] const QList<StepExecutionState>& stepStates() const noexcept;
 
     void updateProgress(const ProjectProgress &progress, qint64 updatedAt) noexcept;
+    void updateExecution(ProjectProgress progress,
+                         QList<StepExecutionState> stepStates,
+                         qint64 updatedAt) noexcept;
 
 private:
     QString m_id;
@@ -34,6 +40,7 @@ private:
     ProjectProgress m_progress;
     qint64 m_createdAt = 0;
     qint64 m_updatedAt = 0;
+    QList<StepExecutionState> m_stepStates;
 };
 
 } // namespace gz::domain

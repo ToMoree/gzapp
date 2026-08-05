@@ -4,12 +4,14 @@ qt_add_library(database_migration STATIC
 )
 
 set_source_files_properties(migrations/001_initial.sql PROPERTIES
-    QT_RESOURCE_ALIAS "001_initial.sql"
-)
+    QT_RESOURCE_ALIAS "001_initial.sql")
+set_source_files_properties(migrations/002_step_execution_state.sql PROPERTIES
+    QT_RESOURCE_ALIAS "002_step_execution_state.sql")
 qt_add_resources(database_migration migration_resources
     PREFIX "/gzapp/database/migrations"
     FILES
         migrations/001_initial.sql
+        migrations/002_step_execution_state.sql
 )
 
 target_include_directories(database_migration PUBLIC

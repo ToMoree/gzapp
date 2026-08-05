@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线已确认，模块细节待迭代
-版本：0.8
+状态：MVP 技术基线、数据库层和 application 服务已实现，表现层待实现
+版本：0.9
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -116,8 +116,8 @@ database/base 安全参数绑定
   → PatternRepository / ActiveProjectRepository / ImageAssetRepository 逐个迁移
   → App 启动数据库初始化
   → MigrationManager 接入启动流程
-  → PatternService / ProjectService
-  → presentation/model
+  → PatternService / ProjectService（已完成）
+  → presentation/model（下一阶段）
   → ViewModel
   → QML 页面
 ```
@@ -194,6 +194,6 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；
-- ViewModel、应用服务与 Repository 的具体类边界；
+- ViewModel 与 presentation/model 的具体类边界；
 - 日志、崩溃诊断和本地数据导出策略；
 - 持续集成环境及 Android 签名发布流程。

@@ -1,7 +1,7 @@
 # 数据模型
 
-状态：schema v1 基线已实现；Step 计时与跳步状态的 schema v2 设计已确认、待实现
-版本：0.5
+状态：schema v2、Step 计时与跳步状态持久化已实现
+版本：0.6
 更新日期：2026-08-05
 
 ## 1. 建模目标
@@ -246,7 +246,7 @@ CREATE TABLE active_project_asset_refs (
 ) STRICT;
 ```
 
-### 7.8 `active_project_step_states`（schema v2，待实现）
+### 7.8 `active_project_step_states`（schema v2，已实现）
 
 只保存已经 active、已经完成或被明确跳过的 Step；从未触达的普通 Step 不创建记录。`step_id` 来自不可变 Project 快照。
 
@@ -347,8 +347,8 @@ CREATE INDEX idx_active_project_asset_refs_asset_key
 ## 11. 数据库初始化与迁移
 
 - 每个 SQLite 连接建立后立即执行 `PRAGMA foreign_keys = ON`；
-- 使用 `PRAGMA user_version` 保存数据库 schema 版本，初始值为 `1`；
-- schema v2 实现时新增 `active_project_step_states`，并为已有 Active Project 创建与当前位置一致的初始 active Step 状态；
+- 使用 `PRAGMA user_version` 保存数据库 schema 版本，当前版本为 `2`；
+- v1 → v2 迁移新增 `active_project_step_states`，并为已有 Active Project 创建与当前位置一致、暂停计时的初始 active Step 状态；
 - 迁移必须按版本逐级执行，并置于显式事务中；
 - 迁移失败时回滚并停止业务写入，不得自动删除或重建用户数据库；
 - SQL 迁移脚本作为应用资源随版本管理，已发布迁移不得原地修改；

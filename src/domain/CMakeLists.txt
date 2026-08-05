@@ -13,6 +13,7 @@ add_library(gz_domain STATIC
     projectprogress.h
     round.h
     step.h
+    stepexecutionstate.h
     validationresult.cpp
     validationresult.h
 )
