@@ -14,3 +14,7 @@ Model 可以读取 Service 返回的 `domain` 值类型，但不直接访问 Rep
   `PatternEditorModel` 编辑；解析和确认本身不保存数据库。
 - `PatternSummaryListModel`：将首页 Pattern 摘要转换为固定的 QML 列表角色；内容未变化时
   不重置列表，避免无意义刷新和滚动位置丢失。
+- `PatternStructureListModel`：向编辑页暴露 Round 及其 Step 候选结构；
+- `TextParseIssueListModel`：向文字预览页暴露解析问题、圈号和原文位置；
+- `ProjectStepListModel`：向制作页暴露步骤状态和累计用时；仅计时值变化时使用
+  `dataChanged`，避免每秒重置列表。

@@ -117,3 +117,19 @@ set_tests_properties(home_viewmodel_tests PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     TIMEOUT 10
 )
+
+add_executable(workflow_viewmodel_tests workflowviewmodeltest.cpp)
+target_link_libraries(workflow_viewmodel_tests PRIVATE
+    gz_presentation_viewmodel
+    Qt6::Test
+)
+if(MSVC)
+    target_compile_options(workflow_viewmodel_tests PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(workflow_viewmodel_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME workflow_viewmodel_tests COMMAND workflow_viewmodel_tests)
+set_tests_properties(workflow_viewmodel_tests PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+    TIMEOUT 10
+)

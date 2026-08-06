@@ -1,7 +1,7 @@
 # 测试策略
 
-状态：正式 App 冒烟、首页 ViewModel、业务 Model 与底层测试门禁已建立
-版本：1.4
+状态：正式 App 冒烟、核心 ViewModel、业务 Model 与底层测试门禁已建立
+版本：1.5
 更新日期：2026-08-05
 
 ## 1. 当前策略
@@ -32,6 +32,10 @@
 - `presentation/viewmodel` 的初始属性、属性更新、`QSignalSpy` 信号次数和 `Q_INVOKABLE` 委托行为。
 - `HomeViewModel` 必须覆盖初始属性、Pattern 列表角色、加载和错误状态、路由、Active Project、
   删除后的列表更新，以及成功和失败时准确的属性通知次数；
+- `PatternEditorViewModel` 必须覆盖结构列表角色、编辑命令、Draft/Ready 校验、保存状态和失败
+  保留；`TextImportViewModel` 必须覆盖问题列表、共享编辑预览、确认和取消不持久化；
+- `ProjectExecutionViewModel` 必须覆盖当前位置、重复进度、列表状态、实时累计用时、暂停恢复、
+  推进回退、首步跳转、完成确认，以及保存失败时保持最后发布位置；
 
 单元测试不得连接真实用户数据库或依赖 Android 设备。
 
@@ -95,6 +99,8 @@ SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级�
   `text_import_model_tests`；
 - `HomeViewModel` 或 `PatternSummaryListModel` 发生变化时，必须运行
   `home_viewmodel_tests`；
+- Pattern 编辑、文字预览、制作页 ViewModel 或其列表模型发生变化时，必须运行
+  `workflow_viewmodel_tests`；
 - 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
   `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。

@@ -5,10 +5,16 @@ qt_add_library(gz_presentation_model STATIC
     patterneditormodel.h
     patternsummarylistmodel.cpp
     patternsummarylistmodel.h
+    patternstructurelistmodel.cpp
+    patternstructurelistmodel.h
     projectexecutionmodel.cpp
     projectexecutionmodel.h
+    projectsteplistmodel.cpp
+    projectsteplistmodel.h
     textimportmodel.cpp
     textimportmodel.h
+    textparseissuelistmodel.cpp
+    textparseissuelistmodel.h
 )
 
 target_include_directories(gz_presentation_model PUBLIC

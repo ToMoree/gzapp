@@ -1,6 +1,12 @@
 qt_add_library(gz_presentation_viewmodel STATIC
     homeviewmodel.cpp
     homeviewmodel.h
+    patterneditorviewmodel.cpp
+    patterneditorviewmodel.h
+    projectexecutionviewmodel.cpp
+    projectexecutionviewmodel.h
+    textimportviewmodel.cpp
+    textimportviewmodel.h
 )
 
 target_include_directories(gz_presentation_viewmodel PUBLIC

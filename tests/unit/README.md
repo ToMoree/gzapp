@@ -12,3 +12,5 @@
 - `pattern_editor_model_tests`：Pattern、Round、Step 编辑、校验与保存；
 - `text_import_model_tests`：整段文字解析、问题报告、候选预览、确认、取消和原文保留。
 - `home_viewmodel_tests`：首页属性、列表角色、通知信号、QML 命令委托、路由和失败状态。
+- `workflow_viewmodel_tests`：Pattern 编辑、文字预览和制作页 ViewModel 的属性、列表角色、
+  命令委托、计时、完成确认及失败保持。
