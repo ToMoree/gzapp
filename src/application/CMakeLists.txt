@@ -3,6 +3,8 @@ qt_add_library(gz_application STATIC
     patternservice.h
     projectservice.cpp
     projectservice.h
+    textpatternparser.cpp
+    textpatternparser.h
 )
 
 target_include_directories(gz_application PUBLIC

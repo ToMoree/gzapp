@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线、数据库层、application 服务及三个核心 Model 已实现
-版本：1.2
+状态：MVP 技术基线、数据库层、application 服务及文字解析 Model 已实现
+版本：1.3
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -83,6 +83,8 @@ SQLite 数据库与 App 私有图片目录
 - `application` 保存业务类封装，例如 `PatternService` 和 `ProjectService`；
 - Pattern 服务负责创建、校验、编辑和删除；
 - 文字解析服务只识别结构，不理解钩织语义；
+- `TextPatternParser` 扫描整段原文中的独立圈号标记，保持候选顺序，并以结构化问题报告
+  重复圈号、倒序、空圈和无法解析等情况；解析不触发持久化；
 - Project 服务负责创建快照、推进、回退、完成、放弃和恢复；
 - 进度位置计算使用可独立测试的 C++ 领域逻辑；
 - 应用服务定义事务边界，并将保存失败明确返回表现层。
@@ -122,7 +124,7 @@ database/base 安全参数绑定
   → ProjectExecutionModel（已完成）
   → HomeModel（已完成）
   → PatternEditorModel（手动编辑已完成）
-  → 文字解析 Service / Model
+  → 文字解析 Service / Model（已完成）
   → ViewModel（后续阶段）
   → QML 页面
 ```

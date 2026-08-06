@@ -45,6 +45,7 @@ public:
     [[nodiscard]] domain::ValidationResult readyValidation() const;
 
     [[nodiscard]] PatternEditorResult newPattern();
+    [[nodiscard]] PatternEditorResult replaceWithDraft(domain::Pattern pattern);
     [[nodiscard]] PatternEditorResult load(const QString &patternId);
     [[nodiscard]] PatternEditorResult setName(QString name);
     [[nodiscard]] PatternEditorResult setRawText(QString rawText);

@@ -10,3 +10,5 @@ Model 可以读取 Service 返回的 `domain` 值类型，但不直接访问 Rep
 - `HomeModel`：组织 Pattern 摘要列表、Active Project 入口和首页/制作页路由。
 - `PatternEditorModel`：保存编辑副本，组织 Pattern、Round 和 Step 的增删改排序，并区分
   Draft 与 Ready 校验和保存；删除方法只在 ViewModel/QML 完成确认后调用。
+- `TextImportModel`：保留名称和粘贴原文，管理解析预览、确认与取消状态，将候选结构交给
+  `PatternEditorModel` 编辑；解析和确认本身不保存数据库。

@@ -1,6 +1,7 @@
 #include "presentation/model/patterneditormodel.h"
 
 #include <QUuid>
+#include <QSet>
 
 #include <utility>
 
@@ -64,6 +65,31 @@ PatternEditorResult PatternEditorModel::newPattern()
     m_pattern->status = domain::PatternStatus::Draft;
     m_isDirty = false;
     return {PatternEditorOutcome::NewPattern, {}, {}};
+}
+
+PatternEditorResult PatternEditorModel::replaceWithDraft(domain::Pattern pattern)
+{
+    QSet<QString> ids;
+    for (const domain::Round &round : pattern.rounds) {
+        if (round.id.isEmpty() || ids.contains(round.id)) {
+            return invalid(QStringLiteral("Round 标识无效或重复"));
+        }
+        ids.insert(round.id);
+        for (const domain::Step &step : round.steps) {
+            if (step.id.isEmpty() || ids.contains(step.id)) {
+                return invalid(QStringLiteral("Step 标识无效或重复"));
+            }
+            ids.insert(step.id);
+        }
+    }
+
+    pattern.id.clear();
+    pattern.status = domain::PatternStatus::Draft;
+    pattern.createdAt = 0;
+    pattern.updatedAt = 0;
+    m_pattern = std::move(pattern);
+    m_isDirty = true;
+    return {PatternEditorOutcome::Changed, {}, {}};
 }
 
 PatternEditorResult PatternEditorModel::load(const QString &patternId)
