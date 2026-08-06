@@ -1,7 +1,7 @@
 # 测试策略
 
-状态：正式 App 冒烟、文字解析 Model、application、domain 与数据库测试门禁已建立
-版本：1.3
+状态：正式 App 冒烟、首页 ViewModel、业务 Model 与底层测试门禁已建立
+版本：1.4
 更新日期：2026-08-05
 
 ## 1. 当前策略
@@ -30,6 +30,8 @@
   空内容和标识生成失败；`TextImportModel` 必须覆盖预览、确认、取消、原文保留、候选编辑，
   以及解析和确认阶段不触发持久化；
 - `presentation/viewmodel` 的初始属性、属性更新、`QSignalSpy` 信号次数和 `Q_INVOKABLE` 委托行为。
+- `HomeViewModel` 必须覆盖初始属性、Pattern 列表角色、加载和错误状态、路由、Active Project、
+  删除后的列表更新，以及成功和失败时准确的属性通知次数；
 
 单元测试不得连接真实用户数据库或依赖 Android 设备。
 
@@ -91,6 +93,8 @@ SQLite 数据库迁移，且不会访问真实用户数据库。它是启动级�
   `pattern_editor_model_tests` 和 `application_service_tests`；
 - `TextPatternParser` 或 `TextImportModel` 发生变化时，必须运行
   `text_import_model_tests`；
+- `HomeViewModel` 或 `PatternSummaryListModel` 发生变化时，必须运行
+  `home_viewmodel_tests`；
 - 正式 Android 应用入口发生变化时，必须使用 Android arm64-v8a Kit 构建
   `gz_app_make_apk`，并确认生成的 APK 包含 `arm64-v8a` 原生库；
 - 无法运行的检查必须在交付说明中明确原因。

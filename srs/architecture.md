@@ -1,7 +1,7 @@
 # 系统架构
 
-状态：MVP 技术基线、数据库层、application 服务及文字解析 Model 已实现
-版本：1.3
+状态：MVP 技术基线、业务 Model 及首页 ViewModel 已实现
+版本：1.4
 更新日期：2026-08-05
 
 ## 1. 架构目标
@@ -125,7 +125,7 @@ database/base 安全参数绑定
   → HomeModel（已完成）
   → PatternEditorModel（手动编辑已完成）
   → 文字解析 Service / Model（已完成）
-  → ViewModel（后续阶段）
+  → ViewModel（进行中：首页已完成）
   → QML 页面
 ```
 

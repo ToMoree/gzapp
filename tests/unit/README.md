@@ -11,3 +11,4 @@
 - `home_model_tests`：首页路由、Pattern 列表与 Active Project 操作；
 - `pattern_editor_model_tests`：Pattern、Round、Step 编辑、校验与保存；
 - `text_import_model_tests`：整段文字解析、问题报告、候选预览、确认、取消和原文保留。
+- `home_viewmodel_tests`：首页属性、列表角色、通知信号、QML 命令委托、路由和失败状态。

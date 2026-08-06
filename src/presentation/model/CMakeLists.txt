@@ -3,6 +3,8 @@ qt_add_library(gz_presentation_model STATIC
     homemodel.h
     patterneditormodel.cpp
     patterneditormodel.h
+    patternsummarylistmodel.cpp
+    patternsummarylistmodel.h
     projectexecutionmodel.cpp
     projectexecutionmodel.h
     textimportmodel.cpp
