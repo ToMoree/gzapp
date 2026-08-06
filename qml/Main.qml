@@ -5,6 +5,11 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: root
 
+    readonly property int homePage: 0
+    readonly property int editorPage: 1
+    readonly property int importPage: 2
+    readonly property int projectPage: 3
+
     width: 420
     height: 760
     minimumWidth: 320
@@ -12,92 +17,108 @@ ApplicationWindow {
     visible: true
     title: qsTr("钩织进度")
 
+    function returnHome() {
+        appController.homeViewModel.load();
+        pageStack.currentIndex = root.homePage;
+    }
+
     AppController {
         id: appController
         objectName: "appController"
     }
 
-    header: ToolBar {
-        Label {
-            anchors.centerIn: parent
-            text: qsTr("钩织进度")
-            font.pixelSize: 20
-            font.bold: true
+    StackLayout {
+        id: pageStack
+
+        anchors.fill: parent
+        currentIndex: root.homePage
+        visible: appController.ready
+
+        HomePage {
+            viewModel: appController.homeViewModel
+
+            onCreateRequested: {
+                appController.patternEditorViewModel.createNew();
+                pageStack.currentIndex = root.editorPage;
+            }
+            onImportRequested: pageStack.currentIndex = root.importPage
+            onEditRequested: patternId => {
+                if (appController.patternEditorViewModel.load(patternId))
+                    pageStack.currentIndex = root.editorPage;
+            }
+            onContinueRequested: {
+                if (appController.projectViewModel.load())
+                    pageStack.currentIndex = root.projectPage;
+            }
+            onStartRequested: patternId => {
+                if (appController.homeViewModel.startProject(patternId) && appController.projectViewModel.load()) {
+                    pageStack.currentIndex = root.projectPage;
+                }
+            }
+        }
+
+        PatternEditorPage {
+            viewModel: appController.patternEditorViewModel
+            onBackRequested: root.returnHome()
+            onSaved: root.returnHome()
+        }
+
+        TextImportPage {
+            viewModel: appController.textImportViewModel
+            onBackRequested: pageStack.currentIndex = root.homePage
+            onEditPreviewRequested: pageStack.currentIndex = root.editorPage
+        }
+
+        ProjectPage {
+            viewModel: appController.projectViewModel
+            onBackRequested: root.returnHome()
+            onProjectEnded: root.returnHome()
         }
     }
 
-    ScrollView {
+    Pane {
         anchors.fill: parent
-        contentWidth: availableWidth
+        visible: !appController.ready
 
         ColumnLayout {
-            width: parent.width
-            spacing: 20
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 48, 420)
+            spacing: 16
 
-            Item {
-                Layout.preferredHeight: 12
+            BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: !appController.initializationComplete
+                visible: running
             }
 
             Label {
-                Layout.leftMargin: 24
-                Layout.rightMargin: 24
                 Layout.fillWidth: true
-                text: qsTr("正式应用入口已经可以在桌面和 Android 上运行。")
+                horizontalAlignment: Text.AlignHCenter
+                text: appController.statusText
                 wrapMode: Text.WordWrap
-                font.pixelSize: 22
-                font.bold: true
+                color: "#a23b32"
             }
 
-            Frame {
-                Layout.leftMargin: 24
-                Layout.rightMargin: 24
-                Layout.fillWidth: true
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 12
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: appController.statusText
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: 18
-                        font.bold: true
-                        color: appController.ready ? "#287d3c" : "#a23b32"
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Schema 版本：%1").arg(appController.schemaVersion)
-                        visible: appController.ready
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("数据库位置\n%1").arg(appController.databasePath)
-                        wrapMode: Text.WrapAnywhere
-                    }
-
-                    Button {
-                        text: qsTr("重试初始化")
-                        visible: appController.initializationComplete && !appController.ready
-                        onClicked: appController.initialize()
-                    }
-                }
-            }
-
-            Label {
-                Layout.leftMargin: 24
-                Layout.rightMargin: 24
-                Layout.fillWidth: true
-                text: qsTr("下一阶段将在这个入口接入 Pattern 列表和制作流程。")
-                wrapMode: Text.WordWrap
-                opacity: 0.7
-            }
-
-            Item {
-                Layout.fillHeight: true
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("重试初始化")
+                visible: appController.initializationComplete
+                onClicked: appController.initialize()
             }
         }
+    }
+
+    Connections {
+        target: appController.homeViewModel
+
+        function onRouteChanged() {
+            if (appController.homeViewModel.route === 1)
+                pageStack.currentIndex = root.projectPage;
+        }
+    }
+
+    Component.onCompleted: {
+        if (appController.ready && appController.homeViewModel.hasActiveProject)
+            pageStack.currentIndex = root.projectPage;
     }
 }

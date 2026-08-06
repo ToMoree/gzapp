@@ -1,8 +1,8 @@
 # 系统架构
 
-状态：MVP 技术基线、业务 Model 及四个核心 ViewModel 已实现
-版本：1.5
-更新日期：2026-08-05
+状态：App 依赖装配、QML 类型注册和首批实际页面已实现
+版本：1.6
+更新日期：2026-08-06
 
 ## 1. 架构目标
 
@@ -125,8 +125,9 @@ database/base 安全参数绑定
   → HomeModel（已完成）
   → PatternEditorModel（手动编辑已完成）
   → 文字解析 Service / Model（已完成）
-  → ViewModel（已完成，待 app 装配）
-  → QML 页面
+  → ViewModel（已完成）
+  → App 依赖装配与 QML 类型注册（已完成）
+  → 首页、文字导入、Pattern 编辑和制作页（首版已完成）
 ```
 
 Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，不进入下一个阶段。
@@ -155,6 +156,9 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - Step 计时由 C++ 领域/应用逻辑计算，QML 只展示；任一时刻最多有一个 active Step；
 - App 进入后台、锁屏或关闭时停止当前计时间隔并保存累计值，回到前台后从累计值开启新计时间隔；后台停留时间不计入；
 - 启动时先读取 Active Project，再决定进入制作页或首页；
+- `AppController` 作为组合根持有 Repository、Service、Model 和 ViewModel，QML 只使用
+  由它暴露的长生命周期 ViewModel，不自行构造业务依赖；
+- App 生命周期状态由组合根转发给制作 ViewModel，后台和前台切换产生显式的暂停与恢复持久化；
 - 数据读取或迁移失败时停止写入并显示错误，不自动重置数据库。
 
 ## 7. 构建与交付
@@ -201,6 +205,6 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；
-- 文字解析预览 Model 与 ViewModel 的具体类边界；
+- 图片参考卡片的应用层、表现层和平台文件选择器接入；
 - 日志、崩溃诊断和本地数据导出策略；
 - 持续集成环境及 Android 签名发布流程。

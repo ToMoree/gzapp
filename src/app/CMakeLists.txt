@@ -7,18 +7,36 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS Main.qml
 )
 
+set(gz_app_qml_files
+    "${PROJECT_SOURCE_DIR}/qml/components/ErrorBanner.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/PageTitle.qml"
+    "${PROJECT_SOURCE_DIR}/qml/dialogs/ConfirmActionDialog.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/HomePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/PatternEditorPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/ProjectPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/TextImportPage.qml"
+)
+
+foreach(qml_file IN LISTS gz_app_qml_files)
+    file(RELATIVE_PATH qml_alias "${PROJECT_SOURCE_DIR}/qml" "${qml_file}")
+    set_source_files_properties("${qml_file}" PROPERTIES QT_RESOURCE_ALIAS "${qml_alias}")
+endforeach()
+
 qt_add_qml_module(gz_app
     URI GzApp
     VERSION 1.0
     QML_FILES
         "${PROJECT_SOURCE_DIR}/qml/Main.qml"
+        ${gz_app_qml_files}
     SOURCES
         appcontroller.cpp
         appcontroller.h
+        qmltypes.h
 )
 
 target_link_libraries(gz_app PRIVATE
     database_migration
+    gz_presentation_viewmodel
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick

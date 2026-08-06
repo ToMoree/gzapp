@@ -56,7 +56,14 @@ int main(int argc, char *argv[])
                 output << controller->statusText() << Qt::endl;
                 output << controller->databasePath() << Qt::endl;
             }
-            app.exit(controller != nullptr && controller->isReady() ? EXIT_SUCCESS : EXIT_FAILURE);
+            const bool dependenciesReady = controller != nullptr
+                    && controller->homeViewModel() != nullptr
+                    && controller->patternEditorViewModel() != nullptr
+                    && controller->textImportViewModel() != nullptr
+                    && controller->projectViewModel() != nullptr;
+            app.exit(controller != nullptr && controller->isReady() && dependenciesReady
+                             ? EXIT_SUCCESS
+                             : EXIT_FAILURE);
         });
     }
 

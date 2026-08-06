@@ -1,8 +1,33 @@
 #pragma once
 
+#include "presentation/viewmodel/homeviewmodel.h"
+#include "presentation/viewmodel/patterneditorviewmodel.h"
+#include "presentation/viewmodel/projectexecutionviewmodel.h"
+#include "presentation/viewmodel/textimportviewmodel.h"
+
 #include <QObject>
 #include <QQmlEngine>
 #include <QString>
+
+#include <memory>
+
+namespace gz::application {
+class PatternService;
+class ProjectService;
+class TextPatternParser;
+}
+
+namespace gz::database {
+class ActiveProjectRepository;
+class PatternRepository;
+}
+
+namespace gz::presentation {
+class HomeModel;
+class PatternEditorModel;
+class ProjectExecutionModel;
+class TextImportModel;
+}
 
 class AppController : public QObject
 {
@@ -15,6 +40,14 @@ class AppController : public QObject
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged FINAL)
     Q_PROPERTY(QString databasePath READ databasePath NOTIFY databasePathChanged FINAL)
     Q_PROPERTY(int schemaVersion READ schemaVersion NOTIFY schemaVersionChanged FINAL)
+    Q_PROPERTY(gz::presentation::HomeViewModel *homeViewModel READ homeViewModel
+                       NOTIFY dependenciesChanged FINAL)
+    Q_PROPERTY(gz::presentation::PatternEditorViewModel *patternEditorViewModel
+                       READ patternEditorViewModel NOTIFY dependenciesChanged FINAL)
+    Q_PROPERTY(gz::presentation::TextImportViewModel *textImportViewModel
+                       READ textImportViewModel NOTIFY dependenciesChanged FINAL)
+    Q_PROPERTY(gz::presentation::ProjectExecutionViewModel *projectViewModel
+                       READ projectViewModel NOTIFY dependenciesChanged FINAL)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -25,6 +58,13 @@ public:
     [[nodiscard]] QString statusText() const;
     [[nodiscard]] QString databasePath() const;
     [[nodiscard]] int schemaVersion() const noexcept;
+    [[nodiscard]] gz::presentation::HomeViewModel *homeViewModel() const noexcept;
+    [[nodiscard]] gz::presentation::PatternEditorViewModel *patternEditorViewModel()
+            const noexcept;
+    [[nodiscard]] gz::presentation::TextImportViewModel *textImportViewModel()
+            const noexcept;
+    [[nodiscard]] gz::presentation::ProjectExecutionViewModel *projectViewModel()
+            const noexcept;
 
     Q_INVOKABLE void initialize();
 
@@ -34,6 +74,7 @@ signals:
     void statusTextChanged();
     void databasePathChanged();
     void schemaVersionChanged();
+    void dependenciesChanged();
 
 private:
     void setInitializationComplete(bool complete);
@@ -41,6 +82,23 @@ private:
     void setStatusText(const QString &statusText);
     void setDatabasePath(const QString &databasePath);
     void setSchemaVersion(int schemaVersion);
+    [[nodiscard]] bool initializeDependencies();
+    void resetDependencies();
+    void handleApplicationState(Qt::ApplicationState state);
+
+    std::unique_ptr<gz::database::PatternRepository> m_patternRepository;
+    std::unique_ptr<gz::database::ActiveProjectRepository> m_projectRepository;
+    std::unique_ptr<gz::application::PatternService> m_patternService;
+    std::unique_ptr<gz::application::ProjectService> m_projectService;
+    std::unique_ptr<gz::application::TextPatternParser> m_textParser;
+    std::unique_ptr<gz::presentation::ProjectExecutionModel> m_projectModel;
+    std::unique_ptr<gz::presentation::PatternEditorModel> m_patternEditorModel;
+    std::unique_ptr<gz::presentation::TextImportModel> m_textImportModel;
+    std::unique_ptr<gz::presentation::HomeModel> m_homeModel;
+    std::unique_ptr<gz::presentation::ProjectExecutionViewModel> m_projectViewModel;
+    std::unique_ptr<gz::presentation::PatternEditorViewModel> m_patternEditorViewModel;
+    std::unique_ptr<gz::presentation::TextImportViewModel> m_textImportViewModel;
+    std::unique_ptr<gz::presentation::HomeViewModel> m_homeViewModel;
 
     bool m_initializationComplete = false;
     bool m_ready = false;

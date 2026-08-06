@@ -1,11 +1,21 @@
 #include "appcontroller.h"
 
+#include "application/patternservice.h"
+#include "application/projectservice.h"
+#include "application/textpatternparser.h"
 #include "database/base/dbconnectionpool.h"
 #include "database/migration/migrationmanager.h"
+#include "database/sp_call/activeprojectrepository.h"
+#include "database/sp_call/patternrepository.h"
+#include "presentation/model/homemodel.h"
+#include "presentation/model/patterneditormodel.h"
+#include "presentation/model/projectexecutionmodel.h"
+#include "presentation/model/textimportmodel.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QStandardPaths>
 
 namespace
@@ -31,11 +41,17 @@ QString configuredDatabasePath()
 AppController::AppController(QObject *parent)
     : QObject(parent)
 {
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged,
+            this, &AppController::handleApplicationState);
     initialize();
 }
 
 AppController::~AppController()
 {
+    if (m_projectViewModel && m_projectViewModel->hasProject()) {
+        (void)m_projectViewModel->pauseTiming();
+    }
+    resetDependencies();
     DB_CNT_POOL->closeCurrentThreadConnections();
 }
 
@@ -64,8 +80,32 @@ int AppController::schemaVersion() const noexcept
     return m_schemaVersion;
 }
 
+gz::presentation::HomeViewModel *AppController::homeViewModel() const noexcept
+{
+    return m_homeViewModel.get();
+}
+
+gz::presentation::PatternEditorViewModel *
+AppController::patternEditorViewModel() const noexcept
+{
+    return m_patternEditorViewModel.get();
+}
+
+gz::presentation::TextImportViewModel *
+AppController::textImportViewModel() const noexcept
+{
+    return m_textImportViewModel.get();
+}
+
+gz::presentation::ProjectExecutionViewModel *
+AppController::projectViewModel() const noexcept
+{
+    return m_projectViewModel.get();
+}
+
 void AppController::initialize()
 {
+    resetDependencies();
     setInitializationComplete(false);
     setReady(false);
     setSchemaVersion(0);
@@ -107,9 +147,96 @@ void AppController::initialize()
     }
 
     setSchemaVersion(*version.value);
+    if (!initializeDependencies()) {
+        setInitializationComplete(true);
+        return;
+    }
     setStatusText(tr("应用基础环境已就绪"));
     setReady(true);
     setInitializationComplete(true);
+}
+
+bool AppController::initializeDependencies()
+{
+    m_patternRepository = std::make_unique<gz::database::PatternRepository>();
+    m_projectRepository = std::make_unique<gz::database::ActiveProjectRepository>();
+    m_patternService = std::make_unique<gz::application::PatternService>(
+            *m_patternRepository);
+    m_projectService = std::make_unique<gz::application::ProjectService>(
+            *m_patternRepository, *m_projectRepository);
+    m_textParser = std::make_unique<gz::application::TextPatternParser>();
+    m_projectModel = std::make_unique<gz::presentation::ProjectExecutionModel>(
+            *m_projectService);
+    m_patternEditorModel = std::make_unique<gz::presentation::PatternEditorModel>(
+            *m_patternService);
+    m_textImportModel = std::make_unique<gz::presentation::TextImportModel>(
+            *m_textParser, *m_patternEditorModel);
+    m_homeModel = std::make_unique<gz::presentation::HomeModel>(
+            *m_patternService, *m_projectModel);
+    m_projectViewModel =
+            std::make_unique<gz::presentation::ProjectExecutionViewModel>(*m_projectModel);
+    m_patternEditorViewModel =
+            std::make_unique<gz::presentation::PatternEditorViewModel>(
+                    *m_patternEditorModel);
+    m_textImportViewModel = std::make_unique<gz::presentation::TextImportViewModel>(
+            *m_textImportModel, *m_patternEditorViewModel);
+    m_homeViewModel =
+            std::make_unique<gz::presentation::HomeViewModel>(*m_homeModel);
+
+    if (!m_homeViewModel->load()) {
+        setStatusText(m_homeViewModel->errorMessage());
+        resetDependencies();
+        return false;
+    }
+    if (!m_projectViewModel->load()) {
+        setStatusText(m_projectViewModel->errorMessage());
+        resetDependencies();
+        return false;
+    }
+    if (m_projectViewModel->hasProject()
+            && !m_projectViewModel->resumeTiming()) {
+        setStatusText(m_projectViewModel->errorMessage());
+        resetDependencies();
+        return false;
+    }
+
+    emit dependenciesChanged();
+    return true;
+}
+
+void AppController::resetDependencies()
+{
+    const bool hadDependencies = m_homeViewModel != nullptr;
+    m_homeViewModel.reset();
+    m_textImportViewModel.reset();
+    m_patternEditorViewModel.reset();
+    m_projectViewModel.reset();
+    m_homeModel.reset();
+    m_textImportModel.reset();
+    m_patternEditorModel.reset();
+    m_projectModel.reset();
+    m_textParser.reset();
+    m_projectService.reset();
+    m_patternService.reset();
+    m_projectRepository.reset();
+    m_patternRepository.reset();
+    if (hadDependencies) {
+        emit dependenciesChanged();
+    }
+}
+
+void AppController::handleApplicationState(Qt::ApplicationState state)
+{
+    if (!m_projectViewModel || !m_projectViewModel->hasProject()) {
+        return;
+    }
+    if (state == Qt::ApplicationActive) {
+        (void)m_projectViewModel->resumeTiming();
+    } else if (state == Qt::ApplicationInactive
+               || state == Qt::ApplicationSuspended
+               || state == Qt::ApplicationHidden) {
+        (void)m_projectViewModel->pauseTiming();
+    }
 }
 
 void AppController::setInitializationComplete(bool complete)
