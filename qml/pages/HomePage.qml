@@ -9,7 +9,6 @@ Page {
 
     property var viewModel
     signal createRequested
-    signal importRequested
     signal editRequested(string patternId)
     signal startRequested(string patternId)
     signal continueRequested
@@ -17,19 +16,30 @@ Page {
     property string pendingDeleteId
 
     padding: 20
+    background: Rectangle {
+        color: AppTheme.canvas
+    }
 
     header: ToolBar {
+        implicitHeight: 76
+        background: Rectangle {
+            color: AppTheme.canvas
+        }
+
         Label {
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.leftMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
             text: qsTr("钩织进度")
-            font.pixelSize: 20
-            font.bold: true
+            font.pixelSize: 27
+            font.weight: Font.DemiBold
+            color: AppTheme.textPrimary
         }
     }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: AppTheme.spaceMedium
 
         ErrorBanner {
             Layout.fillWidth: true
@@ -37,9 +47,11 @@ Page {
             onDismissed: root.viewModel.clearError()
         }
 
-        Frame {
+        SoftCard {
             Layout.fillWidth: true
             visible: root.viewModel && root.viewModel.hasActiveProject
+            fillColor: AppTheme.surfaceAccent
+            outlineColor: "#DDE8CF"
 
             RowLayout {
                 anchors.fill: parent
@@ -49,18 +61,20 @@ Page {
 
                     Label {
                         text: qsTr("正在制作")
-                        font.bold: true
-                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                        font.pixelSize: 19
+                        color: AppTheme.primaryDark
                     }
 
                     Label {
                         text: qsTr("继续上次保存的位置")
-                        opacity: 0.65
+                        color: AppTheme.textSecondary
                     }
                 }
 
-                Button {
+                PrimaryButton {
                     text: qsTr("继续")
+                    implicitWidth: 88
                     onClicked: root.continueRequested()
                 }
             }
@@ -72,31 +86,34 @@ Page {
             Label {
                 Layout.fillWidth: true
                 text: qsTr("我的图解")
-                font.pixelSize: 20
-                font.bold: true
+                font.pixelSize: 22
+                font.weight: Font.DemiBold
+                color: AppTheme.textPrimary
             }
 
-            Button {
-                text: qsTr("粘贴文字")
-                onClicked: root.importRequested()
-            }
-
-            Button {
+            PrimaryButton {
                 text: qsTr("新建")
-                highlighted: true
+                implicitWidth: 92
                 onClicked: root.createRequested()
             }
         }
 
-        Label {
+        SoftCard {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.viewModel && root.viewModel.patternCount === 0
-            text: qsTr("还没有图解。\n可以手动新建，或粘贴带 R 圈号的文字图解。")
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
-            opacity: 0.65
+            fillColor: AppTheme.surface
+
+            Label {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 32, 280)
+                text: qsTr("还没有图解\n从一份喜欢的钩织作品开始吧")
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: AppTheme.textSecondary
+                font.pixelSize: 16
+                lineHeight: 1.35
+            }
         }
 
         ListView {
@@ -105,11 +122,11 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.viewModel && root.viewModel.patternCount > 0
-            spacing: 10
+            spacing: AppTheme.spaceMedium
             clip: true
             model: root.viewModel ? root.viewModel.patterns : null
 
-            delegate: Frame {
+            delegate: SoftCard {
                 id: patternCard
 
                 required property string patternId
@@ -121,7 +138,7 @@ Page {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: 10
+                    spacing: AppTheme.spaceMedium
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -129,27 +146,30 @@ Page {
                         Label {
                             Layout.fillWidth: true
                             text: patternCard.name
-                            font.pixelSize: 18
-                            font.bold: true
+                            font.pixelSize: 19
+                            font.weight: Font.DemiBold
+                            color: AppTheme.textPrimary
                             elide: Text.ElideRight
                         }
 
                         Label {
                             text: patternCard.canStart ? qsTr("可制作") : qsTr("草稿")
-                            color: patternCard.canStart ? "#287d3c" : "#8a651b"
+                            color: patternCard.canStart ? AppTheme.primaryDark : AppTheme.warning
+                            font.weight: Font.DemiBold
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
 
-                        Button {
+                        SoftButton {
                             text: qsTr("编辑")
                             onClicked: root.editRequested(patternCard.patternId)
                         }
 
-                        Button {
+                        SoftButton {
                             text: qsTr("删除")
+                            destructive: true
                             onClicked: {
                                 root.pendingDeleteId = patternCard.patternId;
                                 deleteDialog.open();
@@ -160,10 +180,9 @@ Page {
                             Layout.fillWidth: true
                         }
 
-                        Button {
+                        PrimaryButton {
                             text: qsTr("开始制作")
                             enabled: patternCard.canStart && !root.viewModel.hasActiveProject
-                            highlighted: true
                             onClicked: root.startRequested(patternCard.patternId)
                         }
                     }

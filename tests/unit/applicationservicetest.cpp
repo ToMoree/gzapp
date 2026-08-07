@@ -158,6 +158,7 @@ private slots:
     void projectStartCreatesImmutableSnapshotAndActiveTimer();
     void projectProgressAccumulatesOnlyForegroundTime();
     void jumpMarksUntouchedIntermediateStepsSkipped();
+    void jumpRemainsAvailableAfterNormalProgress();
     void failedPersistenceDoesNotPublishNewPosition();
     void finishRequiresLastPositionAndAbandonRemovesProject();
 };
@@ -278,6 +279,32 @@ void ApplicationServiceTest::jumpMarksUntouchedIntermediateStepsSkipped()
     QVERIFY(!skipped.hasStarted);
     QCOMPARE(skipped.accumulatedElapsedMs, 0);
     QVERIFY(!skipped.activeStartedAt.has_value());
+    QCOMPARE(stateFor(*jumped.project, QStringLiteral("step-3")).status,
+             StepExecutionStatus::Active);
+}
+
+void ApplicationServiceTest::jumpRemainsAvailableAfterNormalProgress()
+{
+    FakePatternRepository patterns;
+    FakeProjectRepository projects;
+    qint64 now = 100;
+    ProjectService service(patterns, projects, [&now] { return now; },
+                           [] { return QStringLiteral("project-1"); });
+    QVERIFY(service.start(QStringLiteral("pattern-1")).isSuccess());
+
+    now = 125;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 150;
+    QVERIFY(service.moveNext().isSuccess());
+    QCOMPARE(projects.stored->progress(), (gz::domain::ProjectProgress{0, 1, 1}));
+
+    now = 175;
+    const auto jumped = service.jumpTo(0, 2);
+
+    QVERIFY(jumped.isSuccess());
+    QCOMPARE(jumped.project->progress(), (gz::domain::ProjectProgress{0, 2, 1}));
+    QCOMPARE(stateFor(*jumped.project, QStringLiteral("step-2")).status,
+             StepExecutionStatus::Completed);
     QCOMPARE(stateFor(*jumped.project, QStringLiteral("step-3")).status,
              StepExecutionStatus::Active);
 }

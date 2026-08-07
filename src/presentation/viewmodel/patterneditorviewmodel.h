@@ -1,10 +1,12 @@
 #pragma once
 
+#include "application/textpatternparser.h"
 #include "presentation/model/patterneditormodel.h"
 #include "presentation/model/patternstructurelistmodel.h"
 
 #include <QAbstractItemModel>
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 
 namespace gz::presentation {
@@ -70,6 +72,7 @@ public:
     Q_INVOKABLE void clearError();
 
     void refresh();
+    void setFormatIssues(const QList<application::TextParseIssue> &issues);
 
 signals:
     void hasPatternChanged();
@@ -89,6 +92,8 @@ private:
     void setBusy(bool busy);
     void setErrorMessage(QString errorMessage);
     void setValidationPaths(QStringList paths);
+    void clearFormatIssue(int roundIndex);
+    void clearFormatIssues();
 
     PatternEditorModel &m_model;
     PatternStructureListModel m_rounds;
@@ -102,6 +107,7 @@ private:
     bool m_canSaveDraft = false;
     bool m_canSaveReady = false;
     QStringList m_validationPaths;
+    QSet<QString> m_invalidRoundIds;
     QString m_errorMessage;
 };
 

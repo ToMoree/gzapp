@@ -21,6 +21,7 @@ public:
         StepIndexRole,
         RepeatTotalRole,
         CurrentRole,
+        CanStartRole,
         ExecutionStatusRole,
         HasElapsedTimeRole,
         ElapsedMsRole,

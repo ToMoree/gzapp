@@ -10,23 +10,26 @@ RowLayout {
     property bool showBack: true
     signal backRequested
 
-    spacing: 12
+    spacing: AppTheme.spaceMedium
 
-    ToolButton {
+    SoftButton {
         visible: root.showBack
         text: qsTr("返回")
+        implicitWidth: 88
+        implicitHeight: 44
         onClicked: root.backRequested()
     }
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 2
+        spacing: 4
 
         Label {
             Layout.fillWidth: true
             text: root.title
-            font.pixelSize: 22
-            font.bold: true
+            font.pixelSize: 25
+            font.weight: Font.DemiBold
+            color: AppTheme.textPrimary
             elide: Text.ElideRight
         }
 
@@ -34,7 +37,7 @@ RowLayout {
             Layout.fillWidth: true
             visible: root.subtitle.length > 0
             text: root.subtitle
-            opacity: 0.65
+            color: AppTheme.textSecondary
             elide: Text.ElideRight
         }
     }

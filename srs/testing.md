@@ -1,7 +1,7 @@
 # 测试策略
 
 状态：正式 App 冒烟、核心 ViewModel、业务 Model 与底层测试门禁已建立
-版本：1.6
+版本：1.8
 更新日期：2026-08-06
 
 ## 1. 当前策略
@@ -17,25 +17,27 @@
 覆盖：
 
 - `domain` 的实体校验、ProgressNavigator 推进与回退边界；
-- Step 计时开始、暂停、恢复、停止和重新开始累加，以及首步跳步的状态转换；
+- Step 计时开始、暂停、恢复、停止和重新开始累加，以及任意当前位置向后跳步的状态转换；
 - `util` 的 JSON 序列化、反序列化和错误输入；
 - `application` 的 PatternService、ProjectService 业务分支；
 - `presentation/model` 的业务组织、成功与失败状态；`ProjectExecutionModel` 必须覆盖加载、
-  推进边界、跳步、计时展示、保存失败保持旧状态以及完成和放弃；
+  推进边界、连续向后跳步、`canStart` 角色、计时展示、保存失败保持旧状态以及完成和放弃；
 - `HomeModel` 必须覆盖 Pattern 摘要、启动路由、Active Project 入口、开始制作、删除成功与
   失败保持旧状态；
 - `PatternEditorModel` 必须覆盖新建和加载、Round/Step 增删改排序、索引与重复次数错误、
   Draft/Ready 校验、自动标识和时间戳，以及保存和加载失败保留编辑状态；
-- `TextPatternParser` 必须覆盖整段及单行文本、圈号格式、单词内部误识别、重复与倒序圈号、
-  空内容和标识生成失败；`TextImportModel` 必须覆盖预览、确认、取消、原文保留、候选编辑，
+- `TextPatternParser` 必须覆盖整段及单行文本、`R`/`Rnd` 圈号、连续范围展开、行首数字编号、
+  单词内部误识别、重复与倒序圈号、无效范围、空内容和标识生成失败；`TextImportModel`
+  必须覆盖格式检查、原文保留、候选编辑及内部候选状态，
   以及解析和确认阶段不触发持久化；
 - `presentation/viewmodel` 的初始属性、属性更新、`QSignalSpy` 信号次数和 `Q_INVOKABLE` 委托行为。
 - `HomeViewModel` 必须覆盖初始属性、Pattern 列表角色、加载和错误状态、路由、Active Project、
   删除后的列表更新，以及成功和失败时准确的属性通知次数；
-- `PatternEditorViewModel` 必须覆盖结构列表角色、编辑命令、Draft/Ready 校验、保存状态和失败
-  保留；`TextImportViewModel` 必须覆盖问题列表、共享编辑预览、确认和取消不持久化；
+- `PatternEditorViewModel` 必须覆盖结构列表角色、格式问题的默认展开标记、编辑命令、
+  Draft/Ready 校验、保存状态和失败保留；`TextImportViewModel` 必须覆盖问题列表、格式检查后
+  共享编辑草稿以及检查阶段不持久化；
 - `ProjectExecutionViewModel` 必须覆盖当前位置、重复进度、列表状态、实时累计用时、暂停恢复、
-  推进回退、首步跳转、完成确认，以及保存失败时保持最后发布位置；
+  推进回退、任意当前位置向后跳转、完成确认，以及保存失败时保持最后发布位置；
 
 单元测试不得连接真实用户数据库或依赖 Android 设备。
 
@@ -64,7 +66,8 @@
 - QML 模块和根组件能否加载；
 - ViewModel 属性和方法名称是否与 QML 引用一致；
 - 核心页面在错误、空数据和 Active Project 状态下是否可创建；
-- active/已完成 Step 右侧用时、从未 active 的 skipped Step 隐藏用时，以及滑动浏览不改变计时；
+- 新建方式页三个入口、格式检查后直接进入编辑器，以及通过/问题 Step 的默认折叠状态；
+- active Step 高度不小于未开始 Step、后续 Step 持续显示“开始”、累计用时和滑动浏览不改变计时；
 - Android 返回键、字体放大和小屏布局。
 
 正式应用当前通过 CTest 中的 `gz_app_qml_smoke` 验证根 QML 和全部已注册页面能加载、启动

@@ -42,6 +42,7 @@ struct ProjectStepItem
     int stepIndex = 0;
     int repeatTotal = 1;
     bool isCurrent = false;
+    bool canStart = false;
     std::optional<domain::StepExecutionStatus> executionStatus;
     bool hasElapsedTime = false;
     qint64 elapsedMs = 0;

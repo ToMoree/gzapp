@@ -16,10 +16,13 @@ Page {
     signal saved
 
     padding: 16
+    background: Rectangle {
+        color: AppTheme.canvas
+    }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: AppTheme.spaceMedium
 
         PageTitle {
             Layout.fillWidth: true
@@ -36,9 +39,19 @@ Page {
 
         TextField {
             Layout.fillWidth: true
+            implicitHeight: 56
+            leftPadding: 16
+            rightPadding: 16
             placeholderText: qsTr("图解名称")
             text: root.viewModel ? root.viewModel.name : ""
             onTextEdited: root.viewModel.changeName(text)
+
+            background: Rectangle {
+                color: AppTheme.surface
+                radius: AppTheme.radiusMedium
+                border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                border.width: parent.activeFocus ? 2 : 1
+            }
         }
 
         ScrollView {
@@ -48,12 +61,12 @@ Page {
 
             ColumnLayout {
                 width: parent.width
-                spacing: 12
+                spacing: AppTheme.spaceMedium
 
                 Repeater {
                     model: root.viewModel ? root.viewModel.rounds : null
 
-                    delegate: Frame {
+                    delegate: SoftCard {
                         id: roundCard
 
                         required property int index
@@ -65,7 +78,7 @@ Page {
 
                         ColumnLayout {
                             anchors.fill: parent
-                            spacing: 10
+                            spacing: AppTheme.spaceMedium
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -77,16 +90,25 @@ Page {
                                     text: roundCard.label
                                     placeholderText: qsTr("圈标题，例如 R1")
                                     onEditingFinished: root.viewModel.updateRound(roundCard.index, text, roundSource.text)
+
+                                    background: Rectangle {
+                                        color: AppTheme.surfaceMuted
+                                        radius: AppTheme.radiusSmall
+                                        border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                                    }
                                 }
 
-                                ToolButton {
+                                SoftButton {
                                     text: qsTr("上移")
+                                    implicitHeight: 42
                                     enabled: roundCard.index > 0
                                     onClicked: root.viewModel.moveRound(roundCard.index, roundCard.index - 1)
                                 }
 
-                                ToolButton {
+                                SoftButton {
                                     text: qsTr("删除")
+                                    implicitHeight: 42
+                                    destructive: true
                                     onClicked: {
                                         root.pendingRoundIndex = roundCard.index;
                                         root.deletingStep = false;
@@ -99,6 +121,8 @@ Page {
                                 id: roundSource
 
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 76
+                                verticalAlignment: TextEdit.AlignTop
                                 text: roundCard.sourceText
                                 placeholderText: qsTr("本圈原始文字（可选）")
                                 wrapMode: TextEdit.Wrap
@@ -107,51 +131,104 @@ Page {
                                         root.viewModel.updateRound(roundCard.index, roundLabel.text, text);
                                     }
                                 }
+
+                                background: Rectangle {
+                                    color: AppTheme.surfaceMuted
+                                    radius: AppTheme.radiusSmall
+                                    border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                                }
                             }
 
                             Repeater {
                                 model: roundCard.steps
 
-                                delegate: RowLayout {
-                                    id: stepRow
+                                delegate: SoftCard {
+                                    id: stepCard
 
                                     required property int index
                                     required property var modelData
+                                    property bool expanded: !stepCard.modelData.formatValid
 
                                     Layout.fillWidth: true
+                                    fillColor: stepCard.modelData.formatValid ? AppTheme.surfaceMuted : AppTheme.warningSurface
+                                    outlineColor: stepCard.modelData.formatValid ? AppTheme.outline : "#EEDDAF"
+                                    cornerRadius: AppTheme.radiusMedium
+                                    padding: AppTheme.spaceMedium
 
-                                    TextField {
-                                        id: instructionField
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        spacing: 8
 
-                                        Layout.fillWidth: true
-                                        text: stepRow.modelData.instruction
-                                        placeholderText: qsTr("步骤内容")
-                                        onEditingFinished: root.viewModel.updateStep(roundCard.index, stepRow.index, text, repeatSpin.value)
-                                    }
+                                        RowLayout {
+                                            Layout.fillWidth: true
 
-                                    SpinBox {
-                                        id: repeatSpin
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: stepCard.modelData.instruction.trim().length > 0 ? stepCard.modelData.instruction : qsTr("步骤内容为空")
+                                                wrapMode: Text.WordWrap
+                                                color: stepCard.modelData.formatValid ? AppTheme.textPrimary : AppTheme.warning
+                                            }
 
-                                        from: 1
-                                        to: 999
-                                        value: stepRow.modelData.repeatTotal
-                                        editable: true
-                                        onValueModified: root.viewModel.updateStep(roundCard.index, stepRow.index, instructionField.text, value)
-                                    }
+                                            Label {
+                                                visible: !stepCard.modelData.formatValid
+                                                text: qsTr("需要检查")
+                                                color: AppTheme.warning
+                                                font.bold: true
+                                            }
 
-                                    ToolButton {
-                                        text: qsTr("删除")
-                                        onClicked: {
-                                            root.pendingRoundIndex = roundCard.index;
-                                            root.pendingStepIndex = stepRow.index;
-                                            root.deletingStep = true;
-                                            deleteDialog.open();
+                                            SoftButton {
+                                                text: stepCard.expanded ? qsTr("收起") : qsTr("编辑")
+                                                implicitHeight: 40
+                                                onClicked: stepCard.expanded = !stepCard.expanded
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: stepCard.expanded
+
+                                            TextField {
+                                                id: instructionField
+
+                                                Layout.fillWidth: true
+                                                text: stepCard.modelData.instruction
+                                                placeholderText: qsTr("步骤内容")
+                                                onEditingFinished: root.viewModel.updateStep(roundCard.index, stepCard.index, text, repeatSpin.value)
+
+                                                background: Rectangle {
+                                                    color: AppTheme.surface
+                                                    radius: AppTheme.radiusSmall
+                                                    border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                                                }
+                                            }
+
+                                            SpinBox {
+                                                id: repeatSpin
+
+                                                from: 1
+                                                to: 999
+                                                value: stepCard.modelData.repeatTotal
+                                                editable: true
+                                                onValueModified: root.viewModel.updateStep(roundCard.index, stepCard.index, instructionField.text, value)
+                                            }
+
+                                            SoftButton {
+                                                text: qsTr("删除")
+                                                implicitHeight: 42
+                                                destructive: true
+                                                onClicked: {
+                                                    root.pendingRoundIndex = roundCard.index;
+                                                    root.pendingStepIndex = stepCard.index;
+                                                    root.deletingStep = true;
+                                                    deleteDialog.open();
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            Button {
+                            SoftButton {
                                 Layout.fillWidth: true
                                 text: qsTr("添加步骤")
                                 onClicked: root.viewModel.addStep(roundCard.index, "", 1)
@@ -160,7 +237,7 @@ Page {
                     }
                 }
 
-                Button {
+                SoftButton {
                     Layout.fillWidth: true
                     text: qsTr("添加一圈")
                     onClicked: root.viewModel.addRound(qsTr("R%1").arg(root.viewModel.roundCount + 1), "")
@@ -173,13 +250,13 @@ Page {
             visible: root.viewModel && root.viewModel.validationPaths.length > 0
             text: qsTr("请检查：%1").arg(root.viewModel.validationPaths.join("、"))
             wrapMode: Text.WordWrap
-            color: "#8a651b"
+            color: AppTheme.warning
         }
 
         RowLayout {
             Layout.fillWidth: true
 
-            Button {
+            SoftButton {
                 Layout.fillWidth: true
                 text: qsTr("保存草稿")
                 enabled: root.viewModel && root.viewModel.canSaveDraft && !root.viewModel.busy
@@ -189,11 +266,10 @@ Page {
                 }
             }
 
-            Button {
+            PrimaryButton {
                 Layout.fillWidth: true
                 text: qsTr("保存并设为可制作")
                 enabled: root.viewModel && root.viewModel.canSaveReady && !root.viewModel.busy
-                highlighted: true
                 onClicked: {
                     if (root.viewModel.saveReady())
                         root.saved();

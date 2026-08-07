@@ -86,7 +86,11 @@ bool TextImportViewModel::changeRawText(const QString &rawText)
 bool TextImportViewModel::parse()
 {
     clearError();
-    return applyResult(m_model.parse(), tr("解析文字"), true);
+    const bool success = applyResult(m_model.parse(), tr("检查格式"), true);
+    if (success) {
+        m_editor.setFormatIssues(m_model.issues());
+    }
+    return success;
 }
 
 bool TextImportViewModel::confirmPreview()

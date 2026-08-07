@@ -2,18 +2,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Frame {
+SoftCard {
     id: root
 
     property string message
     signal dismissed
 
     visible: message.length > 0
-    background: Rectangle {
-        color: "#fff0ee"
-        radius: 8
-        border.color: "#d46a5f"
-    }
+    fillColor: AppTheme.dangerSurface
+    outlineColor: "#E9C5BF"
+    cornerRadius: AppTheme.radiusMedium
+    padding: AppTheme.spaceMedium
 
     RowLayout {
         anchors.fill: parent
@@ -22,11 +21,13 @@ Frame {
             Layout.fillWidth: true
             text: root.message
             wrapMode: Text.WordWrap
-            color: "#8f2d25"
+            color: AppTheme.danger
         }
 
-        ToolButton {
+        SoftButton {
             text: qsTr("关闭")
+            destructive: true
+            implicitHeight: 40
             onClicked: root.dismissed()
         }
     }

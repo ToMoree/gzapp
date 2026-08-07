@@ -7,11 +7,21 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS Main.qml
 )
 
+set_source_files_properties(
+    "${PROJECT_SOURCE_DIR}/qml/components/AppTheme.qml"
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE
+)
+
 set(gz_app_qml_files
+    "${PROJECT_SOURCE_DIR}/qml/components/AppTheme.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/ErrorBanner.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/PageTitle.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/PrimaryButton.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/SoftButton.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/SoftCard.qml"
     "${PROJECT_SOURCE_DIR}/qml/dialogs/ConfirmActionDialog.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/HomePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/NewPatternPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/PatternEditorPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/ProjectPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/TextImportPage.qml"

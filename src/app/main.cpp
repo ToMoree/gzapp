@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickStyle>
 #include <QTextStream>
 #include <QTimer>
 
@@ -29,6 +30,7 @@ void configureDatabasePath(const QStringList &arguments)
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    QQuickStyle::setStyle(QStringLiteral("Material"));
     QCoreApplication::setOrganizationName(QStringLiteral("GzApp"));
     QCoreApplication::setApplicationName(QStringLiteral("gz_app"));
 

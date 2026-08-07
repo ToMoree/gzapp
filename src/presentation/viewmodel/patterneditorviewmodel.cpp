@@ -93,7 +93,9 @@ QString PatternEditorViewModel::errorMessage() const
 bool PatternEditorViewModel::createNew()
 {
     clearError();
-    return applyResult(m_model.newPattern(), tr("新建图解"));
+    const bool success = applyResult(m_model.newPattern(), tr("新建图解"));
+    if (success) clearFormatIssues();
+    return success;
 }
 
 bool PatternEditorViewModel::load(const QString &patternId)
@@ -101,6 +103,7 @@ bool PatternEditorViewModel::load(const QString &patternId)
     setBusy(true);
     clearError();
     const bool success = applyResult(m_model.load(patternId), tr("加载图解"));
+    if (success) clearFormatIssues();
     setBusy(false);
     return success;
 }
@@ -128,8 +131,10 @@ bool PatternEditorViewModel::updateRound(int roundIndex,
                                          const QString &sourceText)
 {
     clearError();
-    return applyResult(m_model.updateRound(roundIndex, label, sourceText),
-                       tr("修改圈"));
+    const bool success = applyResult(
+            m_model.updateRound(roundIndex, label, sourceText), tr("修改圈"));
+    if (success) clearFormatIssue(roundIndex);
+    return success;
 }
 
 bool PatternEditorViewModel::moveRound(int fromIndex, int toIndex)
@@ -159,9 +164,11 @@ bool PatternEditorViewModel::updateStep(int roundIndex,
                                         int repeatTotal)
 {
     clearError();
-    return applyResult(
+    const bool success = applyResult(
             m_model.updateStep(roundIndex, stepIndex, instruction, repeatTotal),
             tr("修改步骤"));
+    if (success) clearFormatIssue(roundIndex);
+    return success;
 }
 
 bool PatternEditorViewModel::moveStep(int roundIndex, int fromIndex, int toIndex)
@@ -198,6 +205,31 @@ bool PatternEditorViewModel::saveReady()
 void PatternEditorViewModel::clearError()
 {
     setErrorMessage({});
+}
+
+void PatternEditorViewModel::setFormatIssues(
+        const QList<application::TextParseIssue> &issues)
+{
+    m_invalidRoundIds.clear();
+    const domain::Pattern *pattern = m_model.pattern();
+    if (pattern == nullptr) return;
+
+    QSet<int> invalidRoundNumbers;
+    for (const application::TextParseIssue &issue : issues) {
+        if (issue.roundNumber > 0) {
+            invalidRoundNumbers.insert(issue.roundNumber);
+        }
+    }
+    for (const domain::Round &round : pattern->rounds) {
+        for (int number : invalidRoundNumbers) {
+            if (round.label.compare(QStringLiteral("R%1").arg(number),
+                                    Qt::CaseInsensitive) == 0) {
+                m_invalidRoundIds.insert(round.id);
+                break;
+            }
+        }
+    }
+    (void)m_rounds.replaceRounds(pattern->rounds, m_invalidRoundIds);
 }
 
 void PatternEditorViewModel::refresh()
@@ -237,7 +269,8 @@ void PatternEditorViewModel::refresh()
     m_canSaveDraft = canSaveDraft;
     m_canSaveReady = canSaveReady;
     m_validationPaths = paths;
-    const bool roundsChangedValue = m_rounds.replaceRounds(rounds);
+    const bool roundsChangedValue = m_rounds.replaceRounds(rounds,
+                                                            m_invalidRoundIds);
 
     if (hasPatternChangedValue) emit hasPatternChanged();
     if (dirtyChangedValue) emit dirtyChanged();
@@ -285,6 +318,27 @@ void PatternEditorViewModel::setValidationPaths(QStringList paths)
     if (m_validationPaths == paths) return;
     m_validationPaths = std::move(paths);
     emit validationChanged();
+}
+
+void PatternEditorViewModel::clearFormatIssue(int roundIndex)
+{
+    const domain::Pattern *pattern = m_model.pattern();
+    if (pattern == nullptr || roundIndex < 0
+            || static_cast<qsizetype>(roundIndex) >= pattern->rounds.size()) {
+        return;
+    }
+    if (m_invalidRoundIds.remove(pattern->rounds.at(roundIndex).id)) {
+        (void)m_rounds.replaceRounds(pattern->rounds, m_invalidRoundIds);
+    }
+}
+
+void PatternEditorViewModel::clearFormatIssues()
+{
+    if (m_invalidRoundIds.isEmpty()) return;
+    m_invalidRoundIds.clear();
+    const domain::Pattern *pattern = m_model.pattern();
+    (void)m_rounds.replaceRounds(pattern != nullptr ? pattern->rounds
+                                                     : QList<domain::Round>{});
 }
 
 } // namespace gz::presentation

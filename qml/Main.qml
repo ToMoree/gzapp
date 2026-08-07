@@ -1,14 +1,16 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 ApplicationWindow {
     id: root
 
     readonly property int homePage: 0
-    readonly property int editorPage: 1
-    readonly property int importPage: 2
-    readonly property int projectPage: 3
+    readonly property int newPatternPage: 1
+    readonly property int editorPage: 2
+    readonly property int importPage: 3
+    readonly property int projectPage: 4
 
     width: 420
     height: 760
@@ -16,6 +18,12 @@ ApplicationWindow {
     minimumHeight: 520
     visible: true
     title: qsTr("钩织进度")
+    color: AppTheme.canvas
+    Material.theme: Material.Light
+    Material.primary: AppTheme.primary
+    Material.accent: AppTheme.primary
+    Material.foreground: AppTheme.textPrimary
+    Material.background: AppTheme.canvas
 
     function returnHome() {
         appController.homeViewModel.load();
@@ -37,11 +45,7 @@ ApplicationWindow {
         HomePage {
             viewModel: appController.homeViewModel
 
-            onCreateRequested: {
-                appController.patternEditorViewModel.createNew();
-                pageStack.currentIndex = root.editorPage;
-            }
-            onImportRequested: pageStack.currentIndex = root.importPage
+            onCreateRequested: pageStack.currentIndex = root.newPatternPage
             onEditRequested: patternId => {
                 if (appController.patternEditorViewModel.load(patternId))
                     pageStack.currentIndex = root.editorPage;
@@ -57,6 +61,15 @@ ApplicationWindow {
             }
         }
 
+        NewPatternPage {
+            onBackRequested: pageStack.currentIndex = root.homePage
+            onPasteTextRequested: pageStack.currentIndex = root.importPage
+            onStepByStepRequested: {
+                appController.patternEditorViewModel.createNew();
+                pageStack.currentIndex = root.editorPage;
+            }
+        }
+
         PatternEditorPage {
             viewModel: appController.patternEditorViewModel
             onBackRequested: root.returnHome()
@@ -65,8 +78,8 @@ ApplicationWindow {
 
         TextImportPage {
             viewModel: appController.textImportViewModel
-            onBackRequested: pageStack.currentIndex = root.homePage
-            onEditPreviewRequested: pageStack.currentIndex = root.editorPage
+            onBackRequested: pageStack.currentIndex = root.newPatternPage
+            onFormatChecked: pageStack.currentIndex = root.editorPage
         }
 
         ProjectPage {
@@ -79,6 +92,11 @@ ApplicationWindow {
     Pane {
         anchors.fill: parent
         visible: !appController.ready
+        padding: AppTheme.spaceXLarge
+
+        background: Rectangle {
+            color: AppTheme.canvas
+        }
 
         ColumnLayout {
             anchors.centerIn: parent
@@ -99,7 +117,7 @@ ApplicationWindow {
                 color: "#a23b32"
             }
 
-            Button {
+            PrimaryButton {
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("重试初始化")
                 visible: appController.initializationComplete

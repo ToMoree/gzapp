@@ -47,6 +47,7 @@ QList<ProjectStepItem> ProjectExecutionModel::stepItems(qint64 now) const
 
     const domain::ActiveProject &activeProject = *m_project;
     const domain::PatternSnapshot &snapshot = activeProject.patternSnapshot();
+    bool afterCurrent = false;
     for (qsizetype roundIndex = 0; roundIndex < snapshot.rounds.size(); ++roundIndex) {
         const domain::Round &round = snapshot.rounds.at(roundIndex);
         for (qsizetype stepIndex = 0; stepIndex < round.steps.size(); ++stepIndex) {
@@ -62,6 +63,10 @@ QList<ProjectStepItem> ProjectExecutionModel::stepItems(qint64 now) const
             item.repeatTotal = step.repeatTotal;
             item.isCurrent = activeProject.progress().roundIndex == roundPosition
                     && activeProject.progress().stepIndex == stepPosition;
+            item.canStart = afterCurrent;
+            if (item.isCurrent) {
+                afterCurrent = true;
+            }
 
             const domain::StepExecutionState *state = stateFor(activeProject.stepStates(),
                                                                 step.id);

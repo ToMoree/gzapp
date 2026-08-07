@@ -180,6 +180,9 @@ void ProjectExecutionModelTest::startBuildsStepItemsAndLiveElapsedTime()
     QCOMPARE(items.at(0).elapsedMs, 50);
     QVERIFY(!items.at(1).executionStatus.has_value());
     QVERIFY(!items.at(1).hasElapsedTime);
+    QVERIFY(items.at(1).canStart);
+    QVERIFY(items.at(2).canStart);
+    QVERIFY(!items.at(0).canStart);
 }
 
 void ProjectExecutionModelTest::jumpPublishesCompletedSkippedAndActiveSteps()
@@ -203,6 +206,9 @@ void ProjectExecutionModelTest::jumpPublishesCompletedSkippedAndActiveSteps()
     QCOMPARE(items.at(2).executionStatus,
              std::optional<StepExecutionStatus>(StepExecutionStatus::Active));
     QCOMPARE(items.at(2).elapsedMs, 25);
+    QVERIFY(!items.at(0).canStart);
+    QVERIFY(!items.at(1).canStart);
+    QVERIFY(!items.at(2).canStart);
 }
 
 void ProjectExecutionModelTest::failedSaveKeepsLastPersistedPosition()

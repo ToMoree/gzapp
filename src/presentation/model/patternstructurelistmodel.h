@@ -4,6 +4,7 @@
 
 #include <QAbstractListModel>
 #include <QList>
+#include <QSet>
 
 namespace gz::presentation {
 
@@ -29,10 +30,12 @@ public:
                                 int role = Qt::DisplayRole) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    [[nodiscard]] bool replaceRounds(QList<domain::Round> rounds);
+    [[nodiscard]] bool replaceRounds(QList<domain::Round> rounds,
+                                     QSet<QString> invalidRoundIds = {});
 
 private:
     QList<domain::Round> m_rounds;
+    QSet<QString> m_invalidRoundIds;
 };
 
 } // namespace gz::presentation

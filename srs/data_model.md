@@ -1,8 +1,8 @@
 # 数据模型
 
 状态：schema v2、Step 计时与跳步状态持久化已实现
-版本：0.6
-更新日期：2026-08-05
+版本：0.7
+更新日期：2026-08-06
 
 ## 1. 建模目标
 
@@ -14,7 +14,7 @@
 - 下一步和上一步可以在“圈 → 步骤 → 重复次数”之间准确移动；
 - App 被关闭或中断后能够恢复最后一次成功保存的位置；
 - Step 用时可以跨多次开始累计，且后台、锁屏和关闭期间不计时；
-- 第一步跳到后续 Step 时可以区分已执行、active、跳过和从未触达的 Step；
+- 从任意当前 Step 跳到后续 Step 时可以区分已执行、active、跳过和从未触达的 Step；
 - 完成或放弃 Project 后只删除该次进度，不删除 Pattern；
 - MVP 不依赖账号、网络或云端数据库。
 
@@ -102,7 +102,7 @@ Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只
 - “上一步”是上述顺序的严格逆操作；
 - 任一时刻最多只有一个 Step 为 `active`，且必须与 Project 当前 Step 一致；
 - Step 重新成为 active 时保留原累计用时，并从该值继续累加；
-- 第一步显式跳到后续 Step 时，中间 Step 记录为 `skipped`，但不产生虚假用时；
+- 当前 Step 显式跳到后续 Step 时，中间 Step 记录为 `skipped`，但不产生虚假用时；
 - App 进入后台、锁屏或关闭时，active Step 保持 active 状态，但运行中的计时区间结束；恢复前台后开启新的计时区间；
 - 进度变更与 `updatedAt` 必须在同一个本地持久化事务中完成；
 - 删除 Project 必须同时删除其快照和进度，不能留下可被恢复的半状态。
@@ -117,12 +117,12 @@ Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只
 
 ## 5. 文字解析中间数据
 
-粘贴文字的解析结果先作为编辑预览，不直接覆盖 Pattern：
+粘贴文字的解析结果先作为编辑草稿，不直接保存 Pattern：
 
 - `rawInput`：用户本次粘贴的完整原文；
 - `detectedRounds`：根据 `R + 圈号` 标记识别的候选 Round；
 - `warnings`：未识别圈号、重复圈号、顺序异常等提示；
-- `isConfirmed`：用户是否确认并保存结果。
+- `formatIssues`：用于决定编辑器中哪些 Step 默认展开的格式问题集合。
 
 解析器不负责理解针法语义，也不自动决定 Step 的重复次数。
 
@@ -337,7 +337,7 @@ CREATE INDEX idx_active_project_asset_refs_asset_key
 - 保存 Pattern：`patterns`、`rounds`、`steps` 和 `pattern_image_cards` 在同一事务中写入；应用层在提交前验证最低保存条件和 `ready` 条件；
 - 创建 Project：插入 `active_project`、初始 active Step 状态和全部 `active_project_asset_refs`，必须在同一事务中完成；
 - 推进或回退：当前位置、相关 Step 状态、累计用时和 `updated_at` 在同一事务中更新；
-- 从第一步跳步：停止原 Step 计时、标记中间 Step 为 skipped、启动目标 Step、更新当前位置和 `updated_at`，必须在同一事务中完成；
+- 向后跳步：停止原 Step 计时、标记中间 Step 为 skipped、启动目标 Step、更新当前位置和 `updated_at`，必须在同一事务中完成；
 - 进入后台、锁屏或关闭：结束当前前台计时间隔并更新累计用时；恢复前台时为同一 active Step 开启新计时间隔；
 - 完成或放弃：删除 `active_project`，由外键级联删除资源保护引用；
 - 删除 Pattern：删除 Pattern 及其结构和卡片关联，但不触碰 Active Project 快照；

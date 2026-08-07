@@ -11,22 +11,30 @@ Dialog {
 
     anchors.centerIn: parent
     modal: true
+    padding: AppTheme.spaceLarge
     standardButtons: Dialog.Cancel
     title: qsTr("请确认")
+
+    background: Rectangle {
+        color: AppTheme.surface
+        radius: AppTheme.radiusLarge
+        border.color: AppTheme.outline
+    }
 
     contentItem: Label {
         width: 280
         text: root.message
         wrapMode: Text.WordWrap
+        color: AppTheme.textPrimary
     }
 
     footer: DialogButtonBox {
-        Button {
+        SoftButton {
             text: qsTr("取消")
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
         }
 
-        Button {
+        PrimaryButton {
             text: root.confirmText
             DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
         }

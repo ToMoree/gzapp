@@ -17,6 +17,9 @@ QString issueMessage(const application::TextParseIssue &issue)
         return TextParseIssueListModel::tr("圈号 R%1 重复。").arg(issue.roundNumber);
     case NonIncreasingRoundNumber:
         return TextParseIssueListModel::tr("圈号 R%1 的顺序异常。").arg(issue.roundNumber);
+    case InvalidRoundRange:
+        return TextParseIssueListModel::tr("从 R%1 开始的圈号范围无效或过大。").arg(
+                issue.roundNumber);
     case EmptyRoundContent:
         return TextParseIssueListModel::tr("圈号 R%1 没有内容。").arg(issue.roundNumber);
     case IdentifierGenerationFailed:

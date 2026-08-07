@@ -223,6 +223,12 @@ void WorkflowViewModelTest::textImportPublishesIssuesAndSharesEditorPreview()
              presentation::TextImportViewModel::State::Preview);
     QCOMPARE(fixture.textViewModel.issueCount(), 2);
     QCOMPARE(fixture.editorViewModel.roundCount(), 3);
+    const QVariantList firstSteps = fixture.editorViewModel.rounds()
+            ->index(0, 0)
+            .data(presentation::PatternStructureListModel::StepsRole)
+            .toList();
+    QVERIFY(!firstSteps.first().toMap().value(
+            QStringLiteral("formatValid")).toBool());
     QCOMPARE(fixture.patternRepository.saveCalls, 0);
     QVERIFY(fixture.textViewModel.confirmPreview());
     QCOMPARE(fixture.textViewModel.state(),

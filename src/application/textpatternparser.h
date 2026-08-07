@@ -15,6 +15,7 @@ enum class TextParseIssueCode
     NoRoundMarker,
     DuplicateRoundNumber,
     NonIncreasingRoundNumber,
+    InvalidRoundRange,
     EmptyRoundContent,
     IdentifierGenerationFailed,
 };

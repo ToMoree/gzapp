@@ -8,7 +8,7 @@
 namespace gz::presentation {
 namespace {
 
-QVariantList stepValues(const QList<domain::Step> &steps)
+QVariantList stepValues(const QList<domain::Step> &steps, bool roundFormatValid)
 {
     QVariantList values;
     values.reserve(steps.size());
@@ -17,6 +17,9 @@ QVariantList stepValues(const QList<domain::Step> &steps)
             {QStringLiteral("stepId"), step.id},
             {QStringLiteral("instruction"), step.instruction},
             {QStringLiteral("repeatTotal"), step.repeatTotal},
+            {QStringLiteral("formatValid"),
+             roundFormatValid && !step.instruction.trimmed().isEmpty()
+                     && step.repeatTotal >= 1},
         });
     }
     return values;
@@ -52,7 +55,7 @@ QVariant PatternStructureListModel::data(const QModelIndex &index, int role) con
     case StepCountRole:
         return round.steps.size();
     case StepsRole:
-        return stepValues(round.steps);
+        return stepValues(round.steps, !m_invalidRoundIds.contains(round.id));
     default:
         return {};
     }
@@ -69,13 +72,15 @@ QHash<int, QByteArray> PatternStructureListModel::roleNames() const
     };
 }
 
-bool PatternStructureListModel::replaceRounds(QList<domain::Round> rounds)
+bool PatternStructureListModel::replaceRounds(QList<domain::Round> rounds,
+                                              QSet<QString> invalidRoundIds)
 {
-    if (m_rounds == rounds) {
+    if (m_rounds == rounds && m_invalidRoundIds == invalidRoundIds) {
         return false;
     }
     beginResetModel();
     m_rounds = std::move(rounds);
+    m_invalidRoundIds = std::move(invalidRoundIds);
     endResetModel();
     return true;
 }

@@ -17,13 +17,13 @@ This directory is the project's source of truth for product and engineering deci
 
 | Document | Status |
 | --- | --- |
-| `product.md` | MVP definition accepted, v0.8 |
-| `requirements.md` | MVP scope and step timing accepted, v0.7 |
-| `user_flows.md` | MVP UX, timing and first-step jump accepted, v0.5 |
-| `architecture.md` | App dependency assembly and first interactive QML pages implemented, v1.6 |
-| `data_model.md` | Schema v2 and Step execution state persistence implemented, v0.6 |
+| `product.md` | MVP creation and execution UX accepted, v1.0 |
+| `requirements.md` | Creation, formatting and forward-jump behavior accepted, v0.9 |
+| `user_flows.md` | Creation, formatting and repeatable forward-jump flow accepted, v0.7 |
+| `architecture.md` | Page navigation and C++ jump capability boundary implemented, v1.8 |
+| `data_model.md` | Schema v2 and generalized forward-jump state documented, v0.7 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
-| `testing.md` | App composition and QML smoke gate established, v1.6 |
+| `testing.md` | Creation UI, formatting and forward-jump gates established, v1.8 |
 
 ## Maintenance Rules
 

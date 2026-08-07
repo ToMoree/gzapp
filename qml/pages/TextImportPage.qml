@@ -9,18 +9,21 @@ Page {
 
     property var viewModel
     signal backRequested
-    signal editPreviewRequested
+    signal formatChecked
 
     padding: 20
+    background: Rectangle {
+        color: AppTheme.canvas
+    }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: AppTheme.spaceMedium
 
         PageTitle {
             Layout.fillWidth: true
-            title: root.viewModel && root.viewModel.hasPreview ? qsTr("检查解析结果") : qsTr("粘贴文字图解")
-            subtitle: qsTr("按 R1、R2…识别圈，不理解针法语义")
+            title: qsTr("粘贴文字图解")
+            subtitle: qsTr("支持 R1、Rnd1、R6-R10 和行首数字编号")
             onBackRequested: root.backRequested()
         }
 
@@ -32,10 +35,19 @@ Page {
 
         TextField {
             Layout.fillWidth: true
+            implicitHeight: 56
+            leftPadding: 16
+            rightPadding: 16
             placeholderText: qsTr("图解名称")
             text: root.viewModel ? root.viewModel.name : ""
-            enabled: root.viewModel && !root.viewModel.hasPreview
             onTextEdited: root.viewModel.changeName(text)
+
+            background: Rectangle {
+                color: AppTheme.surface
+                radius: AppTheme.radiusMedium
+                border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                border.width: parent.activeFocus ? 2 : 1
+            }
         }
 
         ScrollView {
@@ -43,20 +55,30 @@ Page {
             Layout.fillHeight: true
 
             TextArea {
+                padding: 16
                 placeholderText: qsTr("例如：R1: 6x R2: 6v")
                 text: root.viewModel ? root.viewModel.rawText : ""
-                enabled: root.viewModel && !root.viewModel.hasPreview
                 wrapMode: TextEdit.Wrap
                 onTextChanged: {
                     if (activeFocus)
                         root.viewModel.changeRawText(text);
                 }
+
+                background: Rectangle {
+                    color: AppTheme.surface
+                    radius: AppTheme.radiusLarge
+                    border.color: parent.activeFocus ? AppTheme.primary : AppTheme.outline
+                    border.width: parent.activeFocus ? 2 : 1
+                }
             }
         }
 
-        Frame {
+        SoftCard {
             Layout.fillWidth: true
             visible: root.viewModel && root.viewModel.issueCount > 0
+            fillColor: AppTheme.warningSurface
+            outlineColor: "#EEDDAF"
+            cornerRadius: AppTheme.radiusMedium
 
             ColumnLayout {
                 anchors.fill: parent
@@ -75,40 +97,18 @@ Page {
                         Layout.fillWidth: true
                         text: "• " + message
                         wrapMode: Text.WordWrap
-                        color: "#8a651b"
+                        color: AppTheme.warning
                     }
                 }
             }
         }
 
-        RowLayout {
+        PrimaryButton {
             Layout.fillWidth: true
-
-            Button {
-                text: qsTr("重新编辑")
-                visible: root.viewModel && root.viewModel.hasPreview
-                onClicked: root.viewModel.cancelPreview()
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Button {
-                text: qsTr("生成预览")
-                visible: root.viewModel && !root.viewModel.hasPreview
-                highlighted: true
-                onClicked: root.viewModel.parse()
-            }
-
-            Button {
-                text: qsTr("进入编辑器")
-                visible: root.viewModel && root.viewModel.hasPreview
-                highlighted: true
-                onClicked: {
-                    if (root.viewModel.confirmPreview())
-                        root.editPreviewRequested();
-                }
+            text: qsTr("格式检查")
+            onClicked: {
+                if (root.viewModel.parse() && root.viewModel.confirmPreview())
+                    root.formatChecked();
             }
         }
     }

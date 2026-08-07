@@ -231,9 +231,9 @@ ProjectTransitionResult ProjectService::jumpTo(int roundIndex, int stepIndex) co
     const int currentOrdinal = positions.indexOf(
         {project.progress().roundIndex, project.progress().stepIndex, 1});
     const int targetOrdinal = positions.indexOf(target);
-    if (currentOrdinal != 0 || targetOrdinal <= currentOrdinal) {
+    if (currentOrdinal < 0 || targetOrdinal <= currentOrdinal) {
         return failed({database::DatabaseErrorCode::InvalidData,
-                       QStringLiteral("仅允许从第一步跳到后续 Step")});
+                       QStringLiteral("仅允许跳到当前步骤之后的 Step")});
     }
 
     const qint64 now = m_clock();
@@ -248,7 +248,7 @@ ProjectTransitionResult ProjectService::jumpTo(int roundIndex, int stepIndex) co
                        QStringLiteral("Active Step 计时状态无效")});
     }
     states[activeIndex].status = domain::StepExecutionStatus::Completed;
-    for (int ordinal = 1; ordinal < targetOrdinal; ++ordinal) {
+    for (int ordinal = currentOrdinal + 1; ordinal < targetOrdinal; ++ordinal) {
         const QString skippedId = stepIdAt(project.patternSnapshot(), positions.at(ordinal));
         if (stateIndex(states, skippedId) < 0) {
             states.append({skippedId, domain::StepExecutionStatus::Skipped, false, 0, std::nullopt});

@@ -85,6 +85,9 @@ class TextImportModelTest final : public QObject
 
 private slots:
     void parserRecognizesSupportedMarkersAcrossOneLine();
+    void parserExpandsChineseRoundRanges();
+    void parserRecognizesEnglishRndMarkers();
+    void parserRecognizesNumberedLinesWithoutPrefix();
     void parserRejectsEmbeddedMarkerAndReportsOrderingProblems();
     void parserReportsEmptyAndMissingContent();
     void parserRejectsInvalidGeneratedIdentifiers();
@@ -112,6 +115,94 @@ void TextImportModelTest::parserRecognizesSupportedMarkersAcrossOneLine()
     QVERIFY(result.rounds.at(0).sourceText.startsWith(QStringLiteral("R1:")));
 }
 
+void TextImportModelTest::parserExpandsChineseRoundRanges()
+{
+    int id = 0;
+    TextPatternParser parser([&id] { return QStringLiteral("id-%1").arg(++id); });
+    const QString text = QStringLiteral(
+            "R1：环起6X（6）\n"
+            "R2：6V（12）\n"
+            "R3：（X，V）×6（18）\n"
+            "R4：（2X，V）×6（24）\n"
+            "R5：（3X，V）×6（30）\n"
+            "R6-R10：30X（30）\n"
+            "R11：（3X，A）×6（24）\n"
+            "R12：（2X，A）×6（18）\n"
+            "R13：（X，A）×6（12），填充棉花\n"
+            "R14：6A（6），断线收口");
+
+    const auto result = parser.parse(text);
+
+    QCOMPARE(result.rounds.size(), 14);
+    QVERIFY(result.issues.isEmpty());
+    QCOMPARE(result.rounds.at(0).label, QStringLiteral("R1"));
+    QCOMPARE(result.rounds.at(5).label, QStringLiteral("R6"));
+    QCOMPARE(result.rounds.at(9).label, QStringLiteral("R10"));
+    QCOMPARE(result.rounds.at(10).label, QStringLiteral("R11"));
+    for (int index = 5; index <= 9; ++index) {
+        QCOMPARE(result.rounds.at(index).steps.first().instruction,
+                 QStringLiteral("30X（30）"));
+        QVERIFY(result.rounds.at(index).sourceText.startsWith(
+                QStringLiteral("R6-R10：")));
+    }
+    QCOMPARE(result.rounds.at(12).steps.first().instruction,
+             QStringLiteral("（X，A）×6（12），填充棉花"));
+    QCOMPARE(result.rounds.at(13).steps.first().instruction,
+             QStringLiteral("6A（6），断线收口"));
+}
+
+void TextImportModelTest::parserRecognizesEnglishRndMarkers()
+{
+    int id = 0;
+    TextPatternParser parser([&id] { return QStringLiteral("id-%1").arg(++id); });
+    const QString text = QStringLiteral(
+            "Rnd1: MR 6sc (6)\n"
+            "Rnd2: inc x6 (12)\n"
+            "Rnd3: (sc, inc) x6 (18)\n"
+            "Rnd4: (2sc, inc) x6 (24)\n"
+            "Rnd5: (3sc, inc) x6 (30)\n"
+            "Rnd6-8: sc around (30)\n"
+            "Rnd9: (3sc, dec) x6 (24)\n"
+            "Rnd10: (2sc, dec) x6 (18)");
+
+    const auto result = parser.parse(text);
+
+    QCOMPARE(result.rounds.size(), 10);
+    QVERIFY(result.issues.isEmpty());
+    QCOMPARE(result.rounds.at(0).label, QStringLiteral("R1"));
+    QCOMPARE(result.rounds.at(5).label, QStringLiteral("R6"));
+    QCOMPARE(result.rounds.at(7).label, QStringLiteral("R8"));
+    QCOMPARE(result.rounds.at(9).label, QStringLiteral("R10"));
+    QCOMPARE(result.rounds.at(6).steps.first().instruction,
+             QStringLiteral("sc around (30)"));
+}
+
+void TextImportModelTest::parserRecognizesNumberedLinesWithoutPrefix()
+{
+    int id = 0;
+    TextPatternParser parser([&id] { return QStringLiteral("id-%1").arg(++id); });
+    const QString text = QStringLiteral(
+            "1、环起6X（6）\n"
+            "2、6V（12）\n"
+            "3、（X，V）×6（18）\n"
+            "4、（2X，V）×6（24）\n"
+            "5、24X\n"
+            "6、（3X，V）×6（30）\n"
+            "7、30X\n"
+            "8、（3X，A）×6（24）\n"
+            "9、（2X，A）×6（18）\n"
+            "10、6A（6）");
+
+    const auto result = parser.parse(text);
+
+    QCOMPARE(result.rounds.size(), 10);
+    QVERIFY(result.issues.isEmpty());
+    QCOMPARE(result.rounds.at(0).label, QStringLiteral("R1"));
+    QCOMPARE(result.rounds.at(9).label, QStringLiteral("R10"));
+    QCOMPARE(result.rounds.at(2).steps.first().instruction,
+             QStringLiteral("（X，V）×6（18）"));
+}
+
 void TextImportModelTest::parserRejectsEmbeddedMarkerAndReportsOrderingProblems()
 {
     int id = 0;
@@ -130,6 +221,11 @@ void TextImportModelTest::parserRejectsEmbeddedMarkerAndReportsOrderingProblems(
     QVERIFY(containsIssue(abnormal.issues, TextParseIssueCode::DuplicateRoundNumber));
     QVERIFY(containsIssue(abnormal.issues,
                           TextParseIssueCode::NonIncreasingRoundNumber));
+
+    const auto invalidRange = parser.parse(QStringLiteral("R10-R6 invalid"));
+    QVERIFY(!invalidRange.hasCandidates());
+    QVERIFY(containsIssue(invalidRange.issues,
+                          TextParseIssueCode::InvalidRoundRange));
 }
 
 void TextImportModelTest::parserReportsEmptyAndMissingContent()
