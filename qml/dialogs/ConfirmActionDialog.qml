@@ -10,6 +10,7 @@ Dialog {
     signal rejectedAction
 
     anchors.centerIn: parent
+    width: Math.min(360, parent.width - AppTheme.spaceLarge * 2)
     modal: true
     padding: AppTheme.spaceLarge
     standardButtons: Dialog.Cancel
@@ -22,7 +23,7 @@ Dialog {
     }
 
     contentItem: Label {
-        width: 280
+        width: root.availableWidth
         text: root.message
         wrapMode: Text.WordWrap
         color: AppTheme.textPrimary
