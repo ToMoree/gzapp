@@ -81,6 +81,18 @@ bool ProjectExecutionViewModel::canMovePrevious() const noexcept
 {
     return m_canMovePrevious;
 }
+bool ProjectExecutionViewModel::atLastPosition() const noexcept
+{
+    return m_atLastPosition;
+}
+int ProjectExecutionViewModel::currentStepIndex() const noexcept
+{
+    return m_currentStepIndex;
+}
+int ProjectExecutionViewModel::stepCount() const noexcept
+{
+    return m_stepCount;
+}
 bool ProjectExecutionViewModel::timingRunning() const noexcept
 {
     return m_timingRunning;
@@ -143,6 +155,17 @@ bool ProjectExecutionViewModel::jumpTo(int roundIndex, int stepIndex)
     return success;
 }
 
+bool ProjectExecutionViewModel::restartFrom(int roundIndex, int stepIndex)
+{
+    setBusy(true);
+    clearError();
+    setCompletionRequired(false);
+    const bool success = applyResult(m_model.restartFrom(roundIndex, stepIndex),
+                                     tr("重新开始所选步骤"));
+    setBusy(false);
+    return success;
+}
+
 bool ProjectExecutionViewModel::pauseTiming()
 {
     setBusy(true);
@@ -166,6 +189,15 @@ bool ProjectExecutionViewModel::finish()
     setBusy(true);
     clearError();
     const bool success = applyResult(m_model.finish(), tr("完成制作"));
+    setBusy(false);
+    return success;
+}
+
+bool ProjectExecutionViewModel::finishAndRestart()
+{
+    setBusy(true);
+    clearError();
+    const bool success = applyResult(m_model.finishAndRestart(), tr("再做一个"));
     setBusy(false);
     return success;
 }
@@ -230,12 +262,19 @@ void ProjectExecutionViewModel::refresh()
                 || project->progress().stepIndex != 0 || currentRepeat != 1);
     const bool timingRunning = running(project);
     const qint64 elapsed = current != items.cend() ? current->elapsedMs : 0;
+    const int currentStepIndex = current != items.cend()
+            ? static_cast<int>(std::distance(items.cbegin(), current)) : 0;
+    const int stepCount = static_cast<int>(items.size());
+    const bool atLastPosition = hasProject && current != items.cend()
+            && currentStepIndex == stepCount - 1 && currentRepeat == repeatTotal;
 
     const bool projectChangedValue = m_hasProject != hasProject
             || m_projectId != projectId || m_patternName != patternName;
     const bool positionChangedValue = m_currentRoundLabel != roundLabel
             || m_currentInstruction != instruction || m_currentRepeat != currentRepeat
-            || m_repeatTotal != repeatTotal || m_canMovePrevious != canMovePrevious;
+            || m_repeatTotal != repeatTotal || m_canMovePrevious != canMovePrevious
+            || m_atLastPosition != atLastPosition
+            || m_currentStepIndex != currentStepIndex || m_stepCount != stepCount;
     const bool timingChangedValue = m_timingRunning != timingRunning;
     const bool elapsedChangedValue = m_currentElapsedMs != elapsed;
     m_hasProject = hasProject;
@@ -246,6 +285,9 @@ void ProjectExecutionViewModel::refresh()
     m_currentRepeat = currentRepeat;
     m_repeatTotal = repeatTotal;
     m_canMovePrevious = canMovePrevious;
+    m_atLastPosition = atLastPosition;
+    m_currentStepIndex = currentStepIndex;
+    m_stepCount = stepCount;
     m_timingRunning = timingRunning;
     m_currentElapsedMs = elapsed;
     (void)m_steps.replaceItems(items);

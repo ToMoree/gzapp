@@ -44,6 +44,7 @@ QVariant ProjectStepListModel::data(const QModelIndex &index, int role) const
     case RepeatTotalRole: return item.repeatTotal;
     case CurrentRole: return item.isCurrent;
     case CanStartRole: return item.canStart;
+    case CanRestartRole: return item.canRestart;
     case ExecutionStatusRole:
         return item.executionStatus.has_value()
                 ? static_cast<int>(*item.executionStatus) : -1;
@@ -64,6 +65,7 @@ QHash<int, QByteArray> ProjectStepListModel::roleNames() const
         {RepeatTotalRole, QByteArrayLiteral("repeatTotal")},
         {CurrentRole, QByteArrayLiteral("isCurrent")},
         {CanStartRole, QByteArrayLiteral("canStart")},
+        {CanRestartRole, QByteArrayLiteral("canRestart")},
         {ExecutionStatusRole, QByteArrayLiteral("executionStatus")},
         {HasElapsedTimeRole, QByteArrayLiteral("hasElapsedTime")},
         {ElapsedMsRole, QByteArrayLiteral("elapsedMs")},

@@ -77,6 +77,8 @@ QList<ProjectStepItem> ProjectExecutionModel::stepItems(qint64 now) const
                 if (state->activeStartedAt.has_value() && now >= *state->activeStartedAt) {
                     item.elapsedMs += now - *state->activeStartedAt;
                 }
+                item.canRestart = !afterCurrent && !item.isCurrent
+                        && state->status == domain::StepExecutionStatus::Completed;
             }
             items.append(std::move(item));
         }
@@ -115,6 +117,11 @@ ProjectModelResult ProjectExecutionModel::jumpTo(int roundIndex, int stepIndex)
     return transition(m_service.jumpTo(roundIndex, stepIndex));
 }
 
+ProjectModelResult ProjectExecutionModel::restartFrom(int roundIndex, int stepIndex)
+{
+    return transition(m_service.restartFrom(roundIndex, stepIndex));
+}
+
 ProjectModelResult ProjectExecutionModel::pauseTiming()
 {
     return update(m_service.pauseTiming());
@@ -133,6 +140,21 @@ ProjectModelResult ProjectExecutionModel::finish()
     }
     m_project.reset();
     return {ProjectModelOutcome::Finished, {}};
+}
+
+ProjectModelResult ProjectExecutionModel::finishAndRestart()
+{
+    if (!m_project.has_value()) {
+        return failed({database::DatabaseErrorCode::NotFound,
+                       QStringLiteral("没有正在进行的 Project")});
+    }
+    const QString patternId = m_project->sourcePatternId();
+    const database::DatabaseWriteResult finished = m_service.finish();
+    if (!finished.success) {
+        return failed(finished.error);
+    }
+    m_project.reset();
+    return update(m_service.start(patternId));
 }
 
 ProjectModelResult ProjectExecutionModel::abandon()

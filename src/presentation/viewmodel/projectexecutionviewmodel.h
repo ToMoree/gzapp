@@ -26,6 +26,9 @@ class ProjectExecutionViewModel : public QObject
     Q_PROPERTY(int currentRepeat READ currentRepeat NOTIFY positionChanged FINAL)
     Q_PROPERTY(int repeatTotal READ repeatTotal NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool canMovePrevious READ canMovePrevious NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool atLastPosition READ atLastPosition NOTIFY positionChanged FINAL)
+    Q_PROPERTY(int currentStepIndex READ currentStepIndex NOTIFY positionChanged FINAL)
+    Q_PROPERTY(int stepCount READ stepCount NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool timingRunning READ timingRunning NOTIFY timingRunningChanged FINAL)
     Q_PROPERTY(qint64 currentElapsedMs READ currentElapsedMs
                        NOTIFY currentElapsedMsChanged FINAL)
@@ -50,6 +53,9 @@ public:
     [[nodiscard]] int currentRepeat() const noexcept;
     [[nodiscard]] int repeatTotal() const noexcept;
     [[nodiscard]] bool canMovePrevious() const noexcept;
+    [[nodiscard]] bool atLastPosition() const noexcept;
+    [[nodiscard]] int currentStepIndex() const noexcept;
+    [[nodiscard]] int stepCount() const noexcept;
     [[nodiscard]] bool timingRunning() const noexcept;
     [[nodiscard]] qint64 currentElapsedMs() const noexcept;
     [[nodiscard]] bool completionRequired() const noexcept;
@@ -60,9 +66,11 @@ public:
     Q_INVOKABLE bool moveNext();
     Q_INVOKABLE bool movePrevious();
     Q_INVOKABLE bool jumpTo(int roundIndex, int stepIndex);
+    Q_INVOKABLE bool restartFrom(int roundIndex, int stepIndex);
     Q_INVOKABLE bool pauseTiming();
     Q_INVOKABLE bool resumeTiming();
     Q_INVOKABLE bool finish();
+    Q_INVOKABLE bool finishAndRestart();
     Q_INVOKABLE bool abandon();
     Q_INVOKABLE void cancelCompletion();
     Q_INVOKABLE void clearError();
@@ -97,6 +105,9 @@ private:
     int m_currentRepeat = 0;
     int m_repeatTotal = 0;
     bool m_canMovePrevious = false;
+    bool m_atLastPosition = false;
+    int m_currentStepIndex = 0;
+    int m_stepCount = 0;
     bool m_timingRunning = false;
     qint64 m_currentElapsedMs = 0;
     bool m_completionRequired = false;

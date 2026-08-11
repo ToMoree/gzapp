@@ -148,6 +148,7 @@ private slots:
     void loadWithoutActiveProjectPublishesEmptyState();
     void startBuildsStepItemsAndLiveElapsedTime();
     void jumpPublishesCompletedSkippedAndActiveSteps();
+    void restartPublishesOnlyCompletedEarlierStepsAsRestartable();
     void failedSaveKeepsLastPersistedPosition();
     void pauseAndResumeExcludeBackgroundTime();
     void navigationOutcomesAndProjectRemovalAreExplicit();
@@ -209,6 +210,25 @@ void ProjectExecutionModelTest::jumpPublishesCompletedSkippedAndActiveSteps()
     QVERIFY(!items.at(0).canStart);
     QVERIFY(!items.at(1).canStart);
     QVERIFY(!items.at(2).canStart);
+}
+
+void ProjectExecutionModelTest::restartPublishesOnlyCompletedEarlierStepsAsRestartable()
+{
+    ModelFixture fixture;
+    QVERIFY(fixture.model.start(QStringLiteral("pattern-1")).isSuccess());
+    fixture.now = 175;
+    QVERIFY(fixture.model.jumpTo(0, 2).isSuccess());
+    auto items = fixture.model.stepItems(200);
+    QVERIFY(items.at(0).canRestart);
+    QVERIFY(!items.at(1).canRestart);
+
+    fixture.now = 225;
+    QVERIFY(fixture.model.restartFrom(0, 0).isSuccess());
+    items = fixture.model.stepItems(250);
+    QVERIFY(items.at(0).isCurrent);
+    QCOMPARE(items.at(0).elapsedMs, 25);
+    QVERIFY(!items.at(1).executionStatus.has_value());
+    QVERIFY(!items.at(2).executionStatus.has_value());
 }
 
 void ProjectExecutionModelTest::failedSaveKeepsLastPersistedPosition()

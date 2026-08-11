@@ -271,13 +271,13 @@ void WorkflowViewModelTest::projectExecutionPublishesPositionTimingAndCompletion
     QCOMPARE(fixture.projectViewModel.currentInstruction(), QStringLiteral("第二步"));
     QVERIFY(fixture.projectViewModel.canMovePrevious());
     fixture.now = 900;
-    QVERIFY(fixture.projectViewModel.movePrevious());
+    QVERIFY(fixture.projectViewModel.restartFrom(0, 0));
     QCOMPARE(fixture.projectViewModel.currentInstruction(), QStringLiteral("第一步"));
     fixture.now = 1000;
     QVERIFY(fixture.projectViewModel.moveNext());
     QCOMPARE(fixture.projectViewModel.currentInstruction(), QStringLiteral("第二步"));
     QVERIFY(fixture.projectViewModel.moveNext());
-    QVERIFY(fixture.projectViewModel.completionRequired());
+    QVERIFY(fixture.projectViewModel.atLastPosition());
     QVERIFY(fixture.projectViewModel.finish());
     QVERIFY(!fixture.projectViewModel.hasProject());
     QVERIFY(!fixture.projectViewModel.completionRequired());

@@ -45,6 +45,7 @@ public:
     [[nodiscard]] ProjectTransitionResult moveNext() const;
     [[nodiscard]] ProjectTransitionResult movePrevious() const;
     [[nodiscard]] ProjectTransitionResult jumpTo(int roundIndex, int stepIndex) const;
+    [[nodiscard]] ProjectTransitionResult restartFrom(int roundIndex, int stepIndex) const;
     [[nodiscard]] database::DatabaseValueResult<domain::ActiveProject> pauseTiming() const;
     [[nodiscard]] database::DatabaseValueResult<domain::ActiveProject> resumeTiming() const;
     [[nodiscard]] database::DatabaseWriteResult finish() const;

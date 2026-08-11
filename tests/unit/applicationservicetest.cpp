@@ -5,6 +5,8 @@
 
 #include <QtTest>
 
+#include <algorithm>
+
 using gz::application::PatternService;
 using gz::application::ProjectService;
 using gz::database::ActiveProjectRepository;
@@ -17,6 +19,7 @@ using gz::domain::NavigationOutcome;
 using gz::domain::Pattern;
 using gz::domain::PatternStatus;
 using gz::domain::StepExecutionStatus;
+using gz::domain::StepExecutionState;
 
 namespace {
 
@@ -158,6 +161,8 @@ private slots:
     void projectStartCreatesImmutableSnapshotAndActiveTimer();
     void projectProgressAccumulatesOnlyForegroundTime();
     void jumpMarksUntouchedIntermediateStepsSkipped();
+    void restartPreservesEarlierProgressAndResetsTargetAndLaterSteps();
+    void resumeIsIdempotentAndDoesNotCountOfflineTime();
     void jumpRemainsAvailableAfterNormalProgress();
     void failedPersistenceDoesNotPublishNewPosition();
     void finishRequiresLastPositionAndAbandonRemovesProject();
@@ -281,6 +286,58 @@ void ApplicationServiceTest::jumpMarksUntouchedIntermediateStepsSkipped()
     QVERIFY(!skipped.activeStartedAt.has_value());
     QCOMPARE(stateFor(*jumped.project, QStringLiteral("step-3")).status,
              StepExecutionStatus::Active);
+}
+
+void ApplicationServiceTest::restartPreservesEarlierProgressAndResetsTargetAndLaterSteps()
+{
+    FakePatternRepository patterns;
+    FakeProjectRepository projects;
+    qint64 now = 100;
+    ProjectService service(patterns, projects, [&now] { return now; },
+                           [] { return QStringLiteral("project-1"); });
+    QVERIFY(service.start(QStringLiteral("pattern-1")).isSuccess());
+    now = 150;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 200;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 250;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 300;
+    QVERIFY(service.moveNext().isSuccess());
+
+    now = 350;
+    const auto restarted = service.restartFrom(0, 1);
+
+    QVERIFY(restarted.isSuccess());
+    QCOMPARE(restarted.project->progress(), (gz::domain::ProjectProgress{0, 1, 1}));
+    QCOMPARE(stateFor(*restarted.project, QStringLiteral("step-1")).accumulatedElapsedMs, 100);
+    const auto &target = stateFor(*restarted.project, QStringLiteral("step-2"));
+    QCOMPARE(target.status, StepExecutionStatus::Active);
+    QCOMPARE(target.accumulatedElapsedMs, 0);
+    QCOMPARE(target.activeStartedAt, std::optional<qint64>(350));
+    QVERIFY(std::none_of(restarted.project->stepStates().cbegin(),
+                         restarted.project->stepStates().cend(),
+                         [](const StepExecutionState &state) {
+                             return state.stepId == QStringLiteral("step-3");
+                         }));
+}
+
+void ApplicationServiceTest::resumeIsIdempotentAndDoesNotCountOfflineTime()
+{
+    FakePatternRepository patterns;
+    FakeProjectRepository projects;
+    qint64 now = 100;
+    ProjectService service(patterns, projects, [&now] { return now; },
+                           [] { return QStringLiteral("project-1"); });
+    QVERIFY(service.start(QStringLiteral("pattern-1")).isSuccess());
+
+    now = 1'000;
+    const auto resumed = service.resumeTiming();
+
+    QVERIFY(resumed.isSuccess());
+    const auto &active = stateFor(*resumed.value, QStringLiteral("step-1"));
+    QCOMPARE(active.accumulatedElapsedMs, 0);
+    QCOMPARE(active.activeStartedAt, std::optional<qint64>(1'000));
 }
 
 void ApplicationServiceTest::jumpRemainsAvailableAfterNormalProgress()

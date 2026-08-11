@@ -263,6 +263,50 @@ ProjectTransitionResult ProjectService::jumpTo(int roundIndex, int stepIndex) co
     return {domain::NavigationOutcome::Moved, std::move(project), {}};
 }
 
+ProjectTransitionResult ProjectService::restartFrom(int roundIndex, int stepIndex) const
+{
+    auto loaded = m_projectRepository.load();
+    if (!loaded.isSuccess()) {
+        return failed(loaded.error);
+    }
+    domain::ActiveProject project = std::move(*loaded.value);
+    const QList<domain::ProjectProgress> positions = flattenedSteps(project.patternSnapshot());
+    const domain::ProjectProgress target{roundIndex, stepIndex, 1};
+    const int currentOrdinal = positions.indexOf(
+        {project.progress().roundIndex, project.progress().stepIndex, 1});
+    const int targetOrdinal = positions.indexOf(target);
+    if (targetOrdinal < 0 || targetOrdinal >= currentOrdinal) {
+        return failed({database::DatabaseErrorCode::InvalidData,
+                       QStringLiteral("仅允许重新开始当前步骤之前的已完成 Step")});
+    }
+
+    const qint64 now = m_clock();
+    if (now < project.updatedAt()) {
+        return failed({database::DatabaseErrorCode::InvalidData,
+                       QStringLiteral("系统时间早于上次保存时间")});
+    }
+    QList<domain::StepExecutionState> states = project.stepStates();
+    const int activeIndex = activeStateIndex(states);
+    if (activeIndex < 0 || !stopInterval(states[activeIndex], now)) {
+        return failed({database::DatabaseErrorCode::InvalidData,
+                       QStringLiteral("Active Step 计时状态无效")});
+    }
+    for (int ordinal = targetOrdinal; ordinal < positions.size(); ++ordinal) {
+        const int index = stateIndex(states,
+                                     stepIdAt(project.patternSnapshot(), positions.at(ordinal)));
+        if (index >= 0) {
+            states.removeAt(index);
+        }
+    }
+    activateStep(states, stepIdAt(project.patternSnapshot(), target), now);
+    project.updateExecution(target, std::move(states), now);
+    const auto saved = m_projectRepository.updateExecutionState(project);
+    if (!saved.success) {
+        return failed(saved.error);
+    }
+    return {domain::NavigationOutcome::Moved, std::move(project), {}};
+}
+
 database::DatabaseValueResult<domain::ActiveProject> ProjectService::pauseTiming() const
 {
     auto loaded = m_projectRepository.load();
@@ -292,11 +336,13 @@ database::DatabaseValueResult<domain::ActiveProject> ProjectService::resumeTimin
     QList<domain::StepExecutionState> states = project.stepStates();
     const int index = activeStateIndex(states);
     const qint64 now = m_clock();
-    if (index < 0 || states[index].activeStartedAt.has_value() || now < project.updatedAt()) {
+    if (index < 0 || now < project.updatedAt()) {
         return database::DatabaseValueResult<domain::ActiveProject>::failed(
             database::DatabaseErrorCode::InvalidData,
-            QStringLiteral("Active Step 不能重复开始计时"));
+            QStringLiteral("Active Step 计时状态无效"));
     }
+    // 异常退出可能留下未关闭的计时间隔；恢复时从当前时刻开启新区间，
+    // 既不把离线时间计入，也允许前台状态通知重复到达。
     states[index].activeStartedAt = now;
     project.updateExecution(project.progress(), std::move(states), now);
     return persist(std::move(project));

@@ -13,6 +13,10 @@ This directory is the project's source of truth for product and engineering deci
 7. `testing.md`
 8. Relevant records in `decisions/`
 
+## Feature Technical Plans
+
+- `image_recognition_technical_plan.md`：图片 OCR、摄像头辅助识别与符号图识别的端侧技术路线、开源选型和实施门禁。
+
 ## Document Status
 
 | Document | Status |
@@ -24,6 +28,7 @@ This directory is the project's source of truth for product and engineering deci
 | `data_model.md` | Schema v2 and generalized forward-jump state documented, v0.7 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
 | `testing.md` | Creation UI, formatting and forward-jump gates established, v1.8 |
+| `image_recognition_technical_plan.md` | Research complete, scope and PoC pending, v0.1 |
 
 ## Maintenance Rules
 

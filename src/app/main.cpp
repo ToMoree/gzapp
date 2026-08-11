@@ -47,7 +47,8 @@ int main(int argc, char *argv[])
     engine.loadFromModule("GzApp", "Main");
 
     if (arguments.contains(QStringLiteral("--qml-smoke"))) {
-        QTimer::singleShot(0, &app, [&engine, &app] {
+        // 使用非零延迟保证退出检查发生在 app.exec() 启动主事件循环之后。
+        QTimer::singleShot(1, &app, [&engine] {
             AppController *controller = nullptr;
             if (!engine.rootObjects().isEmpty()) {
                 controller = engine.rootObjects().constFirst()->findChild<AppController *>();
@@ -63,9 +64,10 @@ int main(int argc, char *argv[])
                     && controller->patternEditorViewModel() != nullptr
                     && controller->textImportViewModel() != nullptr
                     && controller->projectViewModel() != nullptr;
-            app.exit(controller != nullptr && controller->isReady() && dependenciesReady
-                             ? EXIT_SUCCESS
-                             : EXIT_FAILURE);
+            const int exitCode = controller != nullptr && controller->isReady()
+                    && dependenciesReady ? EXIT_SUCCESS : EXIT_FAILURE;
+            output.flush();
+            std::exit(exitCode);
         });
     }
 

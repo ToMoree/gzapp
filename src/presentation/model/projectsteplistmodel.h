@@ -22,6 +22,7 @@ public:
         RepeatTotalRole,
         CurrentRole,
         CanStartRole,
+        CanRestartRole,
         ExecutionStatusRole,
         HasElapsedTimeRole,
         ElapsedMsRole,

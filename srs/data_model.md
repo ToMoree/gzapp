@@ -11,7 +11,7 @@
 - Pattern 可以反复使用；
 - Project 使用创建时的 Pattern 可执行结构和图片引用快照；
 - Pattern 后续编辑不会改变 Active Project 的执行内容；
-- 下一步和上一步可以在“圈 → 步骤 → 重复次数”之间准确移动；
+- 下一步可以在“圈 → 步骤 → 重复次数”之间准确移动，已完成步骤可以被明确重新开始；
 - App 被关闭或中断后能够恢复最后一次成功保存的位置；
 - Step 用时可以跨多次开始累计，且后台、锁屏和关闭期间不计时；
 - 从任意当前 Step 跳到后续 Step 时可以区分已执行、active、跳过和从未触达的 Step；
@@ -99,7 +99,7 @@ Active Project 创建后不允许更换或重新载入 Pattern。`patternId` 只
 - 初始位置为 `Round[0]`、`Step[0]`、`currentRepeat = 1`；
 - `currentRepeat` 永远不能小于 1 或大于当前 Step 的 `repeatTotal`；
 - “下一步”按照重复次数、Step 顺序、Round 顺序依次推进；
-- “上一步”是上述顺序的严格逆操作；
+- 重新开始某个已完成 Step 时，保留其之前的状态，删除目标及之后的 Step 状态，再以目标 Step 的第 1 次 Repeat 和 0 用时建立唯一 active 状态；
 - 任一时刻最多只有一个 Step 为 `active`，且必须与 Project 当前 Step 一致；
 - Step 重新成为 active 时保留原累计用时，并从该值继续累加；
 - 当前 Step 显式跳到后续 Step 时，中间 Step 记录为 `skipped`，但不产生虚假用时；
@@ -336,7 +336,7 @@ CREATE INDEX idx_active_project_asset_refs_asset_key
 
 - 保存 Pattern：`patterns`、`rounds`、`steps` 和 `pattern_image_cards` 在同一事务中写入；应用层在提交前验证最低保存条件和 `ready` 条件；
 - 创建 Project：插入 `active_project`、初始 active Step 状态和全部 `active_project_asset_refs`，必须在同一事务中完成；
-- 推进或回退：当前位置、相关 Step 状态、累计用时和 `updated_at` 在同一事务中更新；
+- 推进或重新开始：当前位置、相关 Step 状态、累计用时和 `updated_at` 在同一事务中更新；
 - 向后跳步：停止原 Step 计时、标记中间 Step 为 skipped、启动目标 Step、更新当前位置和 `updated_at`，必须在同一事务中完成；
 - 进入后台、锁屏或关闭：结束当前前台计时间隔并更新累计用时；恢复前台时为同一 active Step 开启新计时间隔；
 - 完成或放弃：删除 `active_project`，由外键级联删除资源保护引用；

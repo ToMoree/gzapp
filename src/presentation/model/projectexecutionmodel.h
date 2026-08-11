@@ -43,6 +43,7 @@ struct ProjectStepItem
     int repeatTotal = 1;
     bool isCurrent = false;
     bool canStart = false;
+    bool canRestart = false;
     std::optional<domain::StepExecutionStatus> executionStatus;
     bool hasElapsedTime = false;
     qint64 elapsedMs = 0;
@@ -64,9 +65,11 @@ public:
     [[nodiscard]] ProjectModelResult moveNext();
     [[nodiscard]] ProjectModelResult movePrevious();
     [[nodiscard]] ProjectModelResult jumpTo(int roundIndex, int stepIndex);
+    [[nodiscard]] ProjectModelResult restartFrom(int roundIndex, int stepIndex);
     [[nodiscard]] ProjectModelResult pauseTiming();
     [[nodiscard]] ProjectModelResult resumeTiming();
     [[nodiscard]] ProjectModelResult finish();
+    [[nodiscard]] ProjectModelResult finishAndRestart();
     [[nodiscard]] ProjectModelResult abandon();
 
 private:
