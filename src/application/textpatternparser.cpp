@@ -98,6 +98,35 @@ void appendNumberedLineMarkers(const QString &text, QList<Marker> &markers)
     }
 }
 
+QString normalizeInstruction(QString instruction)
+{
+    instruction.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    instruction.replace(QChar(u'\r'), QChar(u'\n'));
+
+    const QStringList lines = instruction.split(QChar(u'\n'));
+    QString joined;
+    const QRegularExpression noSpaceBeforeContinuation(
+            QStringLiteral(R"([,，、;；:*×(（]$)"),
+            QRegularExpression::CaseInsensitiveOption);
+    for (const QString &line : lines) {
+        const QString part = line.trimmed();
+        if (part.isEmpty()) continue;
+        if (!joined.isEmpty() && !noSpaceBeforeContinuation.match(joined).hasMatch()
+                && !part.startsWith(QChar(u',')) && !part.startsWith(QChar(u'，'))
+                && !part.startsWith(QChar(u')')) && !part.startsWith(QChar(u'）'))) {
+            joined.append(QChar(u' '));
+        }
+        joined.append(part);
+    }
+
+    const QRegularExpression countDelimiter(
+            QStringLiteral(
+                    R"((\d)\s*[\.。．]\s*(?=\d+\s*(?:X|V|A|T|F|K|W|CH|SC|INC|DEC)\b))"),
+            QRegularExpression::CaseInsensitiveOption);
+    joined.replace(countDelimiter, QStringLiteral("\\1,"));
+    return joined;
+}
+
 } // namespace
 
 TextPatternParser::TextPatternParser(IdGenerator idGenerator)
@@ -115,7 +144,9 @@ TextPatternParseResult TextPatternParser::parse(const QString &text) const
 
     QList<Marker> markers;
     appendPrefixedMarkers(text, markers);
-    appendNumberedLineMarkers(text, markers);
+    if (markers.isEmpty()) {
+        appendNumberedLineMarkers(text, markers);
+    }
     std::sort(markers.begin(), markers.end(), [](const Marker &left, const Marker &right) {
         return left.start < right.start;
     });
@@ -133,8 +164,8 @@ TextPatternParseResult TextPatternParser::parse(const QString &text) const
         const qsizetype end = index + 1 < markers.size()
                 ? markers.at(index + 1).start : text.size();
         const QString sourceText = text.mid(marker.start, end - marker.start).trimmed();
-        const QString instruction = text.mid(marker.contentStart,
-                                             end - marker.contentStart).trimmed();
+        const QString instruction = normalizeInstruction(
+                text.mid(marker.contentStart, end - marker.contentStart));
         const qint64 expandedCount = static_cast<qint64>(marker.lastNumber)
                 - marker.firstNumber + 1;
         if (marker.lastNumber < marker.firstNumber

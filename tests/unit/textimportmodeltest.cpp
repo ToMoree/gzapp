@@ -88,6 +88,7 @@ private slots:
     void parserExpandsChineseRoundRanges();
     void parserRecognizesEnglishRndMarkers();
     void parserRecognizesNumberedLinesWithoutPrefix();
+    void parserJoinsOcrWrappedLinesAndRepairsCountDelimiter();
     void parserRejectsEmbeddedMarkerAndReportsOrderingProblems();
     void parserReportsEmptyAndMissingContent();
     void parserRejectsInvalidGeneratedIdentifiers();
@@ -95,6 +96,27 @@ private slots:
     void failedReparseKeepsRawTextAndExistingEditorCandidate();
     void cancelKeepsInputAndClearsCandidate();
 };
+
+void TextImportModelTest::parserJoinsOcrWrappedLinesAndRepairsCountDelimiter()
+{
+    int id = 0;
+    TextPatternParser parser([&id] { return QStringLiteral("id-%1").arg(++id); });
+    const QString text = QStringLiteral(
+            "R28: 36X\n"
+            "R29 : 4X, (V,X)*3,12X, (V,X)*\n"
+            "  3.8X\n"
+            "R30: 42X");
+
+    const auto result = parser.parse(text);
+
+    QCOMPARE(result.rounds.size(), 3);
+    QVERIFY(result.issues.isEmpty());
+    QCOMPARE(result.rounds.at(1).label, QStringLiteral("R29"));
+    QCOMPARE(result.rounds.at(1).steps.first().instruction,
+             QStringLiteral("4X, (V,X)*3,12X, (V,X)*3,8X"));
+    QCOMPARE(result.rounds.at(2).steps.first().instruction, QStringLiteral("42X"));
+    QVERIFY(result.rounds.at(1).sourceText.contains(QStringLiteral("\n  3.8X")));
+}
 
 void TextImportModelTest::parserRecognizesSupportedMarkersAcrossOneLine()
 {
