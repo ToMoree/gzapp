@@ -11,6 +11,7 @@ ApplicationWindow {
     readonly property int editorPage: 2
     readonly property int importPage: 3
     readonly property int projectPage: 4
+    readonly property int imageRecognitionPage: 5
 
     width: 420
     height: 760
@@ -64,6 +65,10 @@ ApplicationWindow {
         NewPatternPage {
             onBackRequested: pageStack.currentIndex = root.homePage
             onPasteTextRequested: pageStack.currentIndex = root.importPage
+            onImageRecognitionRequested: {
+                appController.imageRecognitionViewModel.reset();
+                pageStack.currentIndex = root.imageRecognitionPage;
+            }
             onStepByStepRequested: {
                 appController.patternEditorViewModel.createNew();
                 pageStack.currentIndex = root.editorPage;
@@ -86,6 +91,15 @@ ApplicationWindow {
             viewModel: appController.projectViewModel
             onBackRequested: root.returnHome()
             onProjectEnded: root.returnHome()
+        }
+
+        ImageRecognitionPage {
+            viewModel: appController.imageRecognitionViewModel
+            onBackRequested: pageStack.currentIndex = root.newPatternPage
+            onTextAccepted: text => {
+                appController.textImportViewModel.changeRawText(text);
+                pageStack.currentIndex = root.importPage;
+            }
         }
     }
 

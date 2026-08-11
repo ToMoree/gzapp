@@ -7,6 +7,7 @@ Page {
 
     signal backRequested
     signal pasteTextRequested
+    signal imageRecognitionRequested
     signal stepByStepRequested
 
     padding: 20
@@ -67,13 +68,13 @@ Page {
         SoftButton {
             Layout.fillWidth: true
             Layout.preferredHeight: 64
-            text: qsTr("图片识别（暂未开放）")
-            enabled: false
+            text: qsTr("从图片识别文字")
+            onClicked: root.imageRecognitionRequested()
         }
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("图片识别入口已保留，后续版本再接入识别能力。")
+            text: qsTr("首版使用本地 OCR，识别结果可修改后再检查格式。")
             wrapMode: Text.WordWrap
             color: AppTheme.textSecondary
         }

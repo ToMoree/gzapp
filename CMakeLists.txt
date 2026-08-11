@@ -26,6 +26,7 @@ include(CTest)
 option(GZAPP_BUILD_DB_EXAMPLE "Build the database base QML example" ON)
 
 add_subdirectory(src/domain)
+add_subdirectory(src/recognition)
 add_subdirectory(src/database/base)
 add_subdirectory(src/database/migration)
 add_subdirectory(src/database/sp_call)

@@ -1,4 +1,6 @@
 qt_add_library(gz_presentation_viewmodel STATIC
+    imagerecognitionviewmodel.cpp
+    imagerecognitionviewmodel.h
     homeviewmodel.cpp
     homeviewmodel.h
     patterneditorviewmodel.cpp
@@ -16,6 +18,7 @@ target_include_directories(gz_presentation_viewmodel PUBLIC
 target_link_libraries(gz_presentation_viewmodel PUBLIC
     gz_presentation_model
     Qt6::Core
+    Qt6::Concurrent
 )
 
 if(MSVC)

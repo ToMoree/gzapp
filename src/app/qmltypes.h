@@ -1,6 +1,7 @@
 #pragma once
 
 #include "presentation/viewmodel/homeviewmodel.h"
+#include "presentation/viewmodel/imagerecognitionviewmodel.h"
 #include "presentation/viewmodel/patterneditorviewmodel.h"
 #include "presentation/viewmodel/projectexecutionviewmodel.h"
 #include "presentation/viewmodel/textimportviewmodel.h"
@@ -11,6 +12,13 @@ struct HomeViewModelForeign
 {
     Q_GADGET
     QML_FOREIGN(gz::presentation::HomeViewModel)
+    QML_ANONYMOUS
+};
+
+struct ImageRecognitionViewModelForeign
+{
+    Q_GADGET
+    QML_FOREIGN(gz::presentation::ImageRecognitionViewModel)
     QML_ANONYMOUS
 };
 

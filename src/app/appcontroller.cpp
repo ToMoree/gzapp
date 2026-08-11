@@ -1,6 +1,7 @@
 #include "appcontroller.h"
 
 #include "application/patternservice.h"
+#include "application/imagerecognitionservice.h"
 #include "application/projectservice.h"
 #include "application/textpatternparser.h"
 #include "database/base/dbconnectionpool.h"
@@ -11,6 +12,7 @@
 #include "presentation/model/patterneditormodel.h"
 #include "presentation/model/projectexecutionmodel.h"
 #include "presentation/model/textimportmodel.h"
+#include "recognition/tesseractocrengine.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -103,6 +105,12 @@ AppController::projectViewModel() const noexcept
     return m_projectViewModel.get();
 }
 
+gz::presentation::ImageRecognitionViewModel *
+AppController::imageRecognitionViewModel() const noexcept
+{
+    return m_imageRecognitionViewModel.get();
+}
+
 void AppController::initialize()
 {
     resetDependencies();
@@ -165,6 +173,9 @@ bool AppController::initializeDependencies()
     m_projectService = std::make_unique<gz::application::ProjectService>(
             *m_patternRepository, *m_projectRepository);
     m_textParser = std::make_unique<gz::application::TextPatternParser>();
+    m_ocrEngine = std::make_unique<gz::recognition::TesseractOcrEngine>();
+    m_imageRecognitionService =
+            std::make_unique<gz::application::ImageRecognitionService>(*m_ocrEngine);
     m_projectModel = std::make_unique<gz::presentation::ProjectExecutionModel>(
             *m_projectService);
     m_patternEditorModel = std::make_unique<gz::presentation::PatternEditorModel>(
@@ -182,6 +193,9 @@ bool AppController::initializeDependencies()
             *m_textImportModel, *m_patternEditorViewModel);
     m_homeViewModel =
             std::make_unique<gz::presentation::HomeViewModel>(*m_homeModel);
+    m_imageRecognitionViewModel =
+            std::make_unique<gz::presentation::ImageRecognitionViewModel>(
+                    *m_imageRecognitionService);
 
     if (!m_homeViewModel->load()) {
         setStatusText(m_homeViewModel->errorMessage());
@@ -207,6 +221,7 @@ bool AppController::initializeDependencies()
 void AppController::resetDependencies()
 {
     const bool hadDependencies = m_homeViewModel != nullptr;
+    m_imageRecognitionViewModel.reset();
     m_homeViewModel.reset();
     m_textImportViewModel.reset();
     m_patternEditorViewModel.reset();
@@ -216,6 +231,8 @@ void AppController::resetDependencies()
     m_patternEditorModel.reset();
     m_projectModel.reset();
     m_textParser.reset();
+    m_imageRecognitionService.reset();
+    m_ocrEngine.reset();
     m_projectService.reset();
     m_patternService.reset();
     m_projectRepository.reset();

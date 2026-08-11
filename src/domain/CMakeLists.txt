@@ -11,6 +11,7 @@ add_library(gz_domain STATIC
     progressnavigator.cpp
     progressnavigator.h
     projectprogress.h
+    recognizedtext.h
     round.h
     step.h
     stepexecutionstate.h

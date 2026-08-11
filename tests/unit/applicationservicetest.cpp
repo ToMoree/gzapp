@@ -1,7 +1,9 @@
+#include "application/imagerecognitionservice.h"
 #include "application/patternservice.h"
 #include "application/projectservice.h"
 #include "database/sp_call/activeprojectrepository.h"
 #include "database/sp_call/patternrepository.h"
+#include "recognition/ocrengine.h"
 
 #include <QtTest>
 
@@ -22,6 +24,20 @@ using gz::domain::StepExecutionStatus;
 using gz::domain::StepExecutionState;
 
 namespace {
+
+class FakeOcrEngine final : public gz::recognition::OcrEngine
+{
+public:
+    mutable QString receivedPath;
+
+    bool isAvailable() const override { return true; }
+    QString unavailableReason() const override { return {}; }
+    gz::recognition::OcrResult recognize(const QString &imagePath) const override
+    {
+        receivedPath = imagePath;
+        return {true, {QStringLiteral("R1: 6x"), QStringLiteral("fake")}, {}};
+    }
+};
 
 Pattern readyPattern()
 {
@@ -156,6 +172,7 @@ class ApplicationServiceTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void imageRecognitionDelegatesToReplaceableEngine();
     void patternServiceAssignsIdentityAndTimestamps();
     void patternServiceRejectsInvalidPatternBeforeRepository();
     void projectStartCreatesImmutableSnapshotAndActiveTimer();
@@ -167,6 +184,21 @@ private slots:
     void failedPersistenceDoesNotPublishNewPosition();
     void finishRequiresLastPositionAndAbandonRemovesProject();
 };
+
+void ApplicationServiceTest::imageRecognitionDelegatesToReplaceableEngine()
+{
+    FakeOcrEngine engine;
+    gz::application::ImageRecognitionService service(engine);
+
+    const auto missing = service.recognizeText({});
+    QVERIFY(!missing.success);
+    QVERIFY(engine.receivedPath.isEmpty());
+
+    const auto recognized = service.recognizeText(QStringLiteral("sample.png"));
+    QVERIFY(recognized.success);
+    QCOMPARE(engine.receivedPath, QStringLiteral("sample.png"));
+    QCOMPARE(recognized.recognized.text, QStringLiteral("R1: 6x"));
+}
 
 void ApplicationServiceTest::patternServiceAssignsIdentityAndTimestamps()
 {

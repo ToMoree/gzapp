@@ -214,6 +214,20 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 
 ## 10. 后续待定
 
+### 图片文字识别模块
+
+首版 OCR 采用独立、可替换的模块边界：
+
+- `domain/recognizedtext.h` 只定义与引擎无关的识别结果；
+- `recognition/OcrEngine` 是后端接口，`TesseractOcrEngine` 是桌面离线 PoC 实现；
+- `application/ImageRecognitionService` 校验输入并编排识别，不接触 QML；
+- `presentation/ImageRecognitionViewModel` 管理异步任务和页面状态；
+- `ImageRecognitionPage.qml` 只负责选图、预览、编辑结果和进入文字格式检查。
+
+识别任务通过 Qt Concurrent 离开 UI 线程，单个 ViewModel 同时只允许一个任务。当前
+Tesseract 后端依赖系统 PATH 中的 `tesseract` 可执行文件；Android 正式交付需要新增实现
+同一 `OcrEngine` 接口的内嵌 ONNX/RapidOCR 后端，不允许页面直接调用平台或模型 API。
+
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；
 - 图片参考卡片的应用层、表现层和平台文件选择器接入；

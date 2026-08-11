@@ -1,6 +1,7 @@
 #pragma once
 
 #include "presentation/viewmodel/homeviewmodel.h"
+#include "presentation/viewmodel/imagerecognitionviewmodel.h"
 #include "presentation/viewmodel/patterneditorviewmodel.h"
 #include "presentation/viewmodel/projectexecutionviewmodel.h"
 #include "presentation/viewmodel/textimportviewmodel.h"
@@ -13,6 +14,7 @@
 
 namespace gz::application {
 class PatternService;
+class ImageRecognitionService;
 class ProjectService;
 class TextPatternParser;
 }
@@ -27,6 +29,10 @@ class HomeModel;
 class PatternEditorModel;
 class ProjectExecutionModel;
 class TextImportModel;
+}
+
+namespace gz::recognition {
+class OcrEngine;
 }
 
 class AppController : public QObject
@@ -48,6 +54,8 @@ class AppController : public QObject
                        READ textImportViewModel NOTIFY dependenciesChanged FINAL)
     Q_PROPERTY(gz::presentation::ProjectExecutionViewModel *projectViewModel
                        READ projectViewModel NOTIFY dependenciesChanged FINAL)
+    Q_PROPERTY(gz::presentation::ImageRecognitionViewModel *imageRecognitionViewModel
+                       READ imageRecognitionViewModel NOTIFY dependenciesChanged FINAL)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -64,6 +72,8 @@ public:
     [[nodiscard]] gz::presentation::TextImportViewModel *textImportViewModel()
             const noexcept;
     [[nodiscard]] gz::presentation::ProjectExecutionViewModel *projectViewModel()
+            const noexcept;
+    [[nodiscard]] gz::presentation::ImageRecognitionViewModel *imageRecognitionViewModel()
             const noexcept;
 
     Q_INVOKABLE void initialize();
@@ -89,6 +99,8 @@ private:
     std::unique_ptr<gz::database::PatternRepository> m_patternRepository;
     std::unique_ptr<gz::database::ActiveProjectRepository> m_projectRepository;
     std::unique_ptr<gz::application::PatternService> m_patternService;
+    std::unique_ptr<gz::recognition::OcrEngine> m_ocrEngine;
+    std::unique_ptr<gz::application::ImageRecognitionService> m_imageRecognitionService;
     std::unique_ptr<gz::application::ProjectService> m_projectService;
     std::unique_ptr<gz::application::TextPatternParser> m_textParser;
     std::unique_ptr<gz::presentation::ProjectExecutionModel> m_projectModel;
@@ -99,6 +111,7 @@ private:
     std::unique_ptr<gz::presentation::PatternEditorViewModel> m_patternEditorViewModel;
     std::unique_ptr<gz::presentation::TextImportViewModel> m_textImportViewModel;
     std::unique_ptr<gz::presentation::HomeViewModel> m_homeViewModel;
+    std::unique_ptr<gz::presentation::ImageRecognitionViewModel> m_imageRecognitionViewModel;
 
     bool m_initializationComplete = false;
     bool m_ready = false;

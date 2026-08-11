@@ -21,6 +21,7 @@ set(gz_app_qml_files
     "${PROJECT_SOURCE_DIR}/qml/components/SoftCard.qml"
     "${PROJECT_SOURCE_DIR}/qml/dialogs/ConfirmActionDialog.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/HomePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/ImageRecognitionPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/NewPatternPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/PatternEditorPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/ProjectPage.qml"

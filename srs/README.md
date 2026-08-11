@@ -11,7 +11,8 @@ This directory is the project's source of truth for product and engineering deci
 5. `data_model.md`
 6. `coding_rules.md`
 7. `testing.md`
-8. Relevant records in `decisions/`
+8. `commit_conventions.md`
+9. Relevant records in `decisions/`
 
 ## Feature Technical Plans
 
@@ -28,7 +29,8 @@ This directory is the project's source of truth for product and engineering deci
 | `data_model.md` | Schema v2 and generalized forward-jump state documented, v0.7 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
 | `testing.md` | Creation UI, formatting and forward-jump gates established, v1.8 |
-| `image_recognition_technical_plan.md` | Research complete, scope and PoC pending, v0.1 |
+| `commit_conventions.md` | Git commit log format adopted, v1.0 |
+| `image_recognition_technical_plan.md` | Text OCR desktop PoC implementation started, v0.2 |
 
 ## Maintenance Rules
 

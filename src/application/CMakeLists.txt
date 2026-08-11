@@ -1,4 +1,6 @@
 qt_add_library(gz_application STATIC
+    imagerecognitionservice.cpp
+    imagerecognitionservice.h
     patternservice.cpp
     patternservice.h
     projectservice.cpp
@@ -14,6 +16,7 @@ target_include_directories(gz_application PUBLIC
 target_link_libraries(gz_application PUBLIC
     database_sp_call
     gz_domain
+    gz_recognition
     Qt6::Core
 )
 
