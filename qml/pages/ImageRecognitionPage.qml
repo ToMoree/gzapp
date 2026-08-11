@@ -16,7 +16,10 @@ Page {
         id: imageDialog
         title: qsTr("选择包含图解文字的图片")
         nameFilters: [qsTr("图片 (*.png *.jpg *.jpeg *.bmp *.webp)")]
-        onAccepted: root.viewModel.selectImage(selectedFile)
+        onAccepted: {
+            root.viewModel.selectImage(selectedFile)
+            cropper.resetCrop()
+        }
     }
 
     ColumnLayout {
@@ -43,20 +46,28 @@ Page {
             onClicked: imageDialog.open()
         }
 
-        Image {
+        ImageCropper {
+            id: cropper
             Layout.fillWidth: true
-            Layout.preferredHeight: root.viewModel.imageUrl.toString().length > 0 ? 180 : 0
+            Layout.preferredHeight: root.viewModel.imageUrl.toString().length > 0 ? 260 : 0
             source: root.viewModel.imageUrl
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
             visible: Layout.preferredHeight > 0
+        }
+
+        SoftButton {
+            Layout.alignment: Qt.AlignRight
+            text: qsTr("重置为整张图片")
+            visible: cropper.visible
+            enabled: !root.viewModel.busy
+            onClicked: cropper.resetCrop()
         }
 
         PrimaryButton {
             Layout.fillWidth: true
-            text: root.viewModel.busy ? qsTr("正在识别…") : qsTr("识别文字")
+            text: root.viewModel.busy ? qsTr("正在识别…") : qsTr("识别选中区域")
             enabled: !root.viewModel.busy && root.viewModel.imageUrl.toString().length > 0
-            onClicked: root.viewModel.recognize()
+            onClicked: root.viewModel.recognize(cropper.cropX, cropper.cropY,
+                                                cropper.cropWidth, cropper.cropHeight)
         }
 
         BusyIndicator {

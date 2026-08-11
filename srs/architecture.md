@@ -221,6 +221,8 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - `domain/recognizedtext.h` 只定义与引擎无关的识别结果；
 - `recognition/OcrEngine` 是后端接口，`TesseractOcrEngine` 是桌面离线 PoC 实现；
 - `application/ImageRecognitionService` 校验输入并编排识别，不接触 QML；
+- `ImageCropper.qml` 只维护标准化裁剪坐标，`ImageRecognitionService` 在识别工作线程中
+  映射原图像素、生成临时裁剪图片，并在单次 OCR 完成后清理；
 - `presentation/ImageRecognitionViewModel` 管理异步任务和页面状态；
 - `ImageRecognitionPage.qml` 只负责选图、预览、编辑结果和进入文字格式检查。
 

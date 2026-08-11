@@ -15,6 +15,7 @@ set_source_files_properties(
 set(gz_app_qml_files
     "${PROJECT_SOURCE_DIR}/qml/components/AppTheme.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/ErrorBanner.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/ImageCropper.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/PageTitle.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/PrimaryButton.qml"
     "${PROJECT_SOURCE_DIR}/qml/components/SoftButton.qml"

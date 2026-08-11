@@ -46,7 +46,8 @@ void ImageRecognitionViewModel::selectImage(const QUrl &url)
     emit recognizedTextChanged();
 }
 
-bool ImageRecognitionViewModel::recognize()
+bool ImageRecognitionViewModel::recognize(double cropX, double cropY,
+                                          double cropWidth, double cropHeight)
 {
     if (busy()) return false;
     if (!m_service.isAvailable()) {
@@ -60,8 +61,9 @@ bool ImageRecognitionViewModel::recognize()
     }
     setError({});
     emit busyChanged();
-    m_watcher.setFuture(QtConcurrent::run([this, path] {
-        return m_service.recognizeText(path);
+    const QRectF crop(cropX, cropY, cropWidth, cropHeight);
+    m_watcher.setFuture(QtConcurrent::run([this, path, crop] {
+        return m_service.recognizeText(path, crop);
     }));
     return true;
 }

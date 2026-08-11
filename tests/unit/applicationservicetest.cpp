@@ -7,6 +7,9 @@
 
 #include <QtTest>
 
+#include <QImage>
+#include <QTemporaryDir>
+
 #include <algorithm>
 
 using gz::application::PatternService;
@@ -29,12 +32,15 @@ class FakeOcrEngine final : public gz::recognition::OcrEngine
 {
 public:
     mutable QString receivedPath;
+    mutable QSize receivedImageSize;
 
     bool isAvailable() const override { return true; }
     QString unavailableReason() const override { return {}; }
     gz::recognition::OcrResult recognize(const QString &imagePath) const override
     {
         receivedPath = imagePath;
+        QImage image(imagePath);
+        receivedImageSize = image.size();
         return {true, {QStringLiteral("R1: 6x"), QStringLiteral("fake")}, {}};
     }
 };
@@ -173,6 +179,7 @@ class ApplicationServiceTest final : public QObject
 
 private slots:
     void imageRecognitionDelegatesToReplaceableEngine();
+    void imageRecognitionCropsNormalizedRegion();
     void patternServiceAssignsIdentityAndTimestamps();
     void patternServiceRejectsInvalidPatternBeforeRepository();
     void projectStartCreatesImmutableSnapshotAndActiveTimer();
@@ -198,6 +205,29 @@ void ApplicationServiceTest::imageRecognitionDelegatesToReplaceableEngine()
     QVERIFY(recognized.success);
     QCOMPARE(engine.receivedPath, QStringLiteral("sample.png"));
     QCOMPARE(recognized.recognized.text, QStringLiteral("R1: 6x"));
+}
+
+void ApplicationServiceTest::imageRecognitionCropsNormalizedRegion()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString imagePath = directory.filePath(QStringLiteral("source.png"));
+    QImage image(200, 100, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QVERIFY(image.save(imagePath));
+
+    FakeOcrEngine engine;
+    gz::application::ImageRecognitionService service(engine);
+
+    const auto recognized = service.recognizeText(imagePath, QRectF(0.25, 0.2, 0.5, 0.6));
+
+    QVERIFY(recognized.success);
+    QCOMPARE(engine.receivedImageSize, QSize(100, 60));
+    QVERIFY(engine.receivedPath != imagePath);
+    QVERIFY(!QFileInfo::exists(engine.receivedPath));
+
+    const auto invalid = service.recognizeText(imagePath, QRectF(-0.1, 0, 1, 1));
+    QVERIFY(!invalid.success);
 }
 
 void ApplicationServiceTest::patternServiceAssignsIdentityAndTimestamps()
