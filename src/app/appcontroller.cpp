@@ -12,7 +12,11 @@
 #include "presentation/model/patterneditormodel.h"
 #include "presentation/model/projectexecutionmodel.h"
 #include "presentation/model/textimportmodel.h"
+#ifdef Q_OS_ANDROID
+#include "recognition/androidmlkitocrengine.h"
+#else
 #include "recognition/tesseractocrengine.h"
+#endif
 
 #include <QCoreApplication>
 #include <QDir>
@@ -173,7 +177,11 @@ bool AppController::initializeDependencies()
     m_projectService = std::make_unique<gz::application::ProjectService>(
             *m_patternRepository, *m_projectRepository);
     m_textParser = std::make_unique<gz::application::TextPatternParser>();
+#ifdef Q_OS_ANDROID
+    m_ocrEngine = std::make_unique<gz::recognition::AndroidMlKitOcrEngine>();
+#else
     m_ocrEngine = std::make_unique<gz::recognition::TesseractOcrEngine>();
+#endif
     m_imageRecognitionService =
             std::make_unique<gz::application::ImageRecognitionService>(*m_ocrEngine);
     m_projectModel = std::make_unique<gz::presentation::ProjectExecutionModel>(

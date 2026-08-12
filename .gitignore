@@ -3,4 +3,5 @@
 .vscode/
 /build/
 /bin/
+/android/.gradle/
 src/examples/db_example/build/

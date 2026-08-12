@@ -1,7 +1,7 @@
 # 图片与摄像头图解识别技术方案
 
-状态：文字 OCR 桌面 PoC 实施中
-版本：0.2
+状态：静态图片 OCR Android 首版实施中
+版本：0.3
 更新日期：2026-08-11
 
 ## 1. 目标与结论
@@ -15,7 +15,14 @@
 3. 最后单独立项实现符号图识别。符号图不是普通 OCR，需要自建数据集、符号检测模型和图结构重建算法；
 4. 所有识别结果都必须进入可编辑草稿并显示置信度或问题标记，不得直接生成可开始制作的 Pattern。
 
-建议首版采用：
+Android 静态图片首版采用：
+
+- 文字识别：ML Kit Text Recognition v2 中文 bundled model，模型随 APK 静态打包；
+- 后端边界：Java bridge 只适配 Android SDK，C++ `AndroidMlKitOcrEngine` 保持现有
+  `OcrEngine` 接口；
+- 不使用依赖 Google Play 服务动态下载的 unbundled artifact；
+
+后续摄像头和符号识别仍建议采用：
 
 - 相机与视频帧：Qt Multimedia 的 `QCamera`、`QMediaCaptureSession`、`VideoOutput`、`QVideoSink`；
 - 图像预处理：OpenCV 4.5+ 的 C++ API；
@@ -62,6 +69,7 @@
 | [ONNX Runtime Mobile](https://onnxruntime.ai/docs/tutorials/mobile/) | Android C/C++ 推理，支持 CPU、XNNPACK、NNAPI | 一个后端可承载 OCR 和自训练检测模型；可做裁剪构建 | 完整 AAR/动态库包体较大；NNAPI 收益依设备和算子而异 | 首选统一推理后端 |
 | [ncnn](https://github.com/Tencent/ncnn) | 面向移动端的纯 C++ 推理，提供 Android 包、Vulkan 和检测示例 | 包体和端侧性能有优势，Qt/C++ 边界自然 | 模型转换、算子兼容和精度对齐需要额外维护 | 性能不达标时的备选 |
 | [OpenCV](https://github.com/opencv/opencv) | 透视校正、去噪、二值化、轮廓、网格和清晰度分析 | C++ 成熟，算法齐全，适合相机帧前处理 | Android 包体需按模块裁剪；不能替代语义识别模型 | 必选预处理组件 |
+| [ML Kit Text Recognition v2](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) | Android 端中文与拉丁文字识别，可选择模型随 App 打包 | 首版集成短、模型立即可用、不需要识别服务器 | SDK 与模型并非开源；仅作为 Android 静态文字 OCR 后端 | Android 首版交付后端 |
 | [PaddleDetection](https://github.com/PaddlePaddle/PaddleDetection) | PP-PicoDet 等轻量目标检测模型 | Apache-2.0，移动模型路线清晰 | 需要钩织符号数据集和重新训练 | 符号检测 PoC 首选 |
 | [MMDetection](https://github.com/open-mmlab/mmdetection) | RTMDet、旋转框和分割模型 | 模型选择丰富，Apache-2.0 | 训练栈较重，部署仍需导出与验证 | 复杂符号/旋转框备选 |
 | [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX) | 可导出 ONNX/ncnn 的轻量检测器 | Apache-2.0，移动部署资料多 | 项目更新节奏较慢，权重许可需逐项核验 | 备选，不作为默认 |

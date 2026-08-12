@@ -26,7 +26,8 @@ recognition::OcrResult ImageRecognitionService::recognizeText(
     if (!normalizedCrop.isValid() || !imageBounds.contains(normalizedCrop)) {
         return {false, {}, QStringLiteral("裁剪区域无效，请重新框选")};
     }
-    if (normalizedCrop == imageBounds) {
+    const bool requiresLocalCopy = imagePath.startsWith(QStringLiteral("content:"));
+    if (normalizedCrop == imageBounds && !requiresLocalCopy) {
         return m_engine.recognize(imagePath);
     }
 
@@ -57,7 +58,8 @@ recognition::OcrResult ImageRecognitionService::recognizeText(
     const int bottom = std::clamp(
             static_cast<int>(std::ceil(normalizedCrop.bottom() * source.height())),
             top + 1, source.height());
-    const QImage cropped = source.copy(left, top, right - left, bottom - top);
+    const QImage cropped = normalizedCrop == imageBounds
+            ? source : source.copy(left, top, right - left, bottom - top);
 
     QTemporaryFile temporaryFile(QStringLiteral("gz_app_crop_XXXXXX.png"));
     if (!temporaryFile.open() || !cropped.save(&temporaryFile, "PNG")) {

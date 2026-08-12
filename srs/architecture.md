@@ -226,9 +226,13 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - `presentation/ImageRecognitionViewModel` 管理异步任务和页面状态；
 - `ImageRecognitionPage.qml` 只负责选图、预览、编辑结果和进入文字格式检查。
 
-识别任务通过 Qt Concurrent 离开 UI 线程，单个 ViewModel 同时只允许一个任务。当前
-Tesseract 后端依赖系统 PATH 中的 `tesseract` 可执行文件；Android 正式交付需要新增实现
-同一 `OcrEngine` 接口的内嵌 ONNX/RapidOCR 后端，不允许页面直接调用平台或模型 API。
+识别任务通过 Qt Concurrent 离开 UI 线程，单个 ViewModel 同时只允许一个任务。桌面调试
+使用 Tesseract 后端；Android 使用随 APK 静态打包的 ML Kit 中文文字识别 v2 模型，由
+`AndroidMlKitOcrEngine` 和 Java bridge 适配到同一 `OcrEngine` 接口。Android 首次识别
+不下载模型、不要求用户安装附加程序，也不允许页面直接调用平台或模型 API。
+Android 图片选择通过自定义 `GzActivity` 调用系统 `ACTION_OPEN_DOCUMENT`，将返回的
+`content://` 内容复制到 App 缓存后再交给 QML 预览和 C++ 识别，避免依赖厂商对 Qt
+`FileDialog` Activity result 的兼容性。
 
 - Android SDK、Build Tools、Gradle 和 Android Gradle Plugin 的锁定版本；
 - SQLite 备份与损坏恢复策略；

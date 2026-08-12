@@ -43,7 +43,14 @@ Page {
             Layout.fillWidth: true
             text: root.viewModel.imageUrl.toString().length > 0 ? qsTr("重新选择图片") : qsTr("选择图片")
             enabled: !root.viewModel.busy
-            onClicked: imageDialog.open()
+            onClicked: {
+                if (Qt.platform.os === "android") {
+                    if (root.viewModel.openImagePicker())
+                        cropper.resetCrop()
+                } else {
+                    imageDialog.open()
+                }
+            }
         }
 
         ImageCropper {

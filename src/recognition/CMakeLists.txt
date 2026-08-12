@@ -5,6 +5,13 @@ qt_add_library(gz_recognition STATIC
     tesseractocrengine.h
 )
 
+if(ANDROID)
+    target_sources(gz_recognition PRIVATE
+        androidmlkitocrengine.cpp
+        androidmlkitocrengine.h
+    )
+endif()
+
 target_include_directories(gz_recognition PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(gz_recognition PUBLIC gz_domain Qt6::Core Qt6::Gui)
 

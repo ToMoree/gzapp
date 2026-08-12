@@ -29,10 +29,13 @@ public:
     [[nodiscard]] QString errorMessage() const;
 
     Q_INVOKABLE void selectImage(const QUrl &url);
+    Q_INVOKABLE bool openImagePicker();
     Q_INVOKABLE bool recognize(double cropX = 0, double cropY = 0,
                                double cropWidth = 1, double cropHeight = 1);
     Q_INVOKABLE void changeRecognizedText(const QString &text);
     Q_INVOKABLE void reset();
+
+    void acceptPickedImage(const QString &path, const QString &error);
 
 signals:
     void busyChanged();

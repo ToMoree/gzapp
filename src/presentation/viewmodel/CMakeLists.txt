@@ -19,6 +19,7 @@ target_link_libraries(gz_presentation_viewmodel PUBLIC
     gz_presentation_model
     Qt6::Core
     Qt6::Concurrent
+    Qt6::Qml
 )
 
 if(MSVC)

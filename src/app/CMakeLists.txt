@@ -66,6 +66,8 @@ if(ANDROID)
         QT_ANDROID_TARGET_SDK_VERSION 36
         QT_ANDROID_COMPILE_SDK_VERSION 36
         QT_ANDROID_PACKAGE_NAME "com.tomoree.gzapp"
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${PROJECT_SOURCE_DIR}/android"
+        QT_ANDROID_ABIS "arm64-v8a"
     )
 endif()
 
