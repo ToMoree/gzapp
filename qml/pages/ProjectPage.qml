@@ -21,6 +21,19 @@ Page {
         return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
     }
 
+    function positionCurrentStep() {
+        if (!root.viewModel || root.viewModel.stepCount <= 0)
+            return;
+
+        const currentIndex = root.viewModel.currentStepIndex;
+        Qt.callLater(function() {
+            if (currentIndex === 0)
+                stepList.positionViewAtBeginning();
+            else
+                stepList.positionViewAtIndex(currentIndex - 1, ListView.Beginning);
+        });
+    }
+
     padding: 16
     background: Rectangle {
         color: AppTheme.canvas
@@ -97,8 +110,13 @@ Page {
             spacing: AppTheme.spaceSmall
 
             Item {
-                Layout.preferredWidth: 8
+                Layout.preferredWidth: 14
                 Layout.fillHeight: true
+
+                readonly property real scrollableRatio: Math.max(0, 1 - stepList.visibleArea.heightRatio)
+                readonly property real scrollProgress: scrollableRatio > 0
+                    ? Math.max(0, Math.min(1, stepList.visibleArea.yPosition / scrollableRatio))
+                    : 0
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -110,11 +128,31 @@ Page {
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: root.viewModel && root.viewModel.stepCount > 1 ? (parent.height - height) * root.viewModel.currentStepIndex / (root.viewModel.stepCount - 1) : 0
+                    y: (parent.height - height) * parent.scrollProgress
                     width: 8
-                    height: Math.max(28, parent.height / Math.max(1, root.viewModel ? root.viewModel.stepCount : 1))
+                    height: Math.max(28, parent.height * Math.min(1, stepList.visibleArea.heightRatio))
                     radius: 4
                     color: AppTheme.primary
+
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: 180
+                        }
+                    }
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.viewModel && root.viewModel.stepCount > 1
+                        ? (parent.height - height) * root.viewModel.currentStepIndex
+                          / (root.viewModel.stepCount - 1)
+                        : (parent.height - height) / 2
+                    width: 12
+                    height: 12
+                    radius: 6
+                    color: AppTheme.primaryDark
+                    border.width: 2
+                    border.color: AppTheme.canvas
 
                     Behavior on y {
                         NumberAnimation {
@@ -132,6 +170,16 @@ Page {
                 model: root.viewModel ? root.viewModel.steps : null
                 spacing: AppTheme.spaceSmall
                 clip: true
+
+                header: Item {
+                    width: stepList.width
+                    height: 76 + stepList.spacing
+                }
+
+                footer: Item {
+                    width: stepList.width
+                    height: Math.max(0, stepList.height - 94 - 76 - stepList.spacing)
+                }
 
                 delegate: SoftCard {
                     id: stepCard
@@ -250,6 +298,16 @@ Page {
             }
         }
     }
+
+    Connections {
+        target: root.viewModel
+
+        function onPositionChanged() {
+            root.positionCurrentStep();
+        }
+    }
+
+    Component.onCompleted: positionCurrentStep()
 
     ConfirmActionDialog {
         id: abandonDialog
