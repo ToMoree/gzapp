@@ -97,6 +97,16 @@ ProjectModelResult ProjectExecutionModel::load()
     return update(std::move(result));
 }
 
+database::DatabaseValueResult<QList<domain::ActiveProject>> ProjectExecutionModel::loadAll() const
+{
+    return m_service.loadAll();
+}
+
+ProjectModelResult ProjectExecutionModel::switchTo(const QString &projectId)
+{
+    return update(m_service.switchTo(projectId));
+}
+
 ProjectModelResult ProjectExecutionModel::start(const QString &patternId)
 {
     return update(m_service.start(patternId));

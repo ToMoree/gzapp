@@ -11,6 +11,8 @@ qt_add_library(gz_presentation_model STATIC
     projectexecutionmodel.h
     projectsteplistmodel.cpp
     projectsteplistmodel.h
+    projectsummarylistmodel.cpp
+    projectsummarylistmodel.h
     textimportmodel.cpp
     textimportmodel.h
     textparseissuelistmodel.cpp

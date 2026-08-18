@@ -123,6 +123,34 @@ bool readOptionalInteger64(const QJsonObject &parent,
     return true;
 }
 
+QJsonArray stringListToJson(const QStringList &values)
+{
+    QJsonArray result;
+    for (const QString &value : values)
+        result.append(value);
+    return result;
+}
+
+bool readStringArray(const QJsonObject &parent,
+                     const QString &key,
+                     const QString &path,
+                     QStringList &values,
+                     SnapshotJsonResult &result)
+{
+    QJsonArray array;
+    if (!readArray(parent, key, path, array, result))
+        return false;
+    for (qsizetype index = 0; index < array.size(); ++index) {
+        if (!array.at(index).isString()) {
+            result = failure(SnapshotJsonError::InvalidFieldType,
+                             path + QStringLiteral("[%1]").arg(index));
+            return false;
+        }
+        values.append(array.at(index).toString());
+    }
+    return true;
+}
+
 QJsonObject stepToJson(const Step &step)
 {
     return {
@@ -275,6 +303,10 @@ QString PatternSnapshotJson::serialize(const PatternSnapshot &snapshot)
     const QJsonObject patternObject{
             {QStringLiteral("id"), snapshot.patternId},
             {QStringLiteral("name"), snapshot.name},
+            {QStringLiteral("hookSize"), snapshot.hookSize},
+            {QStringLiteral("yarnName"), snapshot.yarnName},
+            {QStringLiteral("yarnColors"), stringListToJson(snapshot.yarnColors)},
+            {QStringLiteral("notes"), snapshot.notes},
             {QStringLiteral("rounds"), rounds},
             {QStringLiteral("imageCards"), imageCards},
     };
@@ -305,7 +337,9 @@ SnapshotJsonResult PatternSnapshotJson::deserialize(const QString &json)
                      result)) {
         return result;
     }
-    if (snapshot.schemaVersion != PatternSnapshot::kCurrentSchemaVersion) {
+    const int serializedSchemaVersion = snapshot.schemaVersion;
+    if (serializedSchemaVersion != 1
+        && serializedSchemaVersion != PatternSnapshot::kCurrentSchemaVersion) {
         return failure(SnapshotJsonError::UnsupportedSchemaVersion,
                        QStringLiteral("schemaVersion"));
     }
@@ -337,6 +371,19 @@ SnapshotJsonResult PatternSnapshotJson::deserialize(const QString &json)
         return result;
     }
 
+    if (serializedSchemaVersion >= 2
+        && (!readString(pattern, QStringLiteral("hookSize"),
+                        QStringLiteral("pattern.hookSize"), snapshot.hookSize, result)
+            || !readString(pattern, QStringLiteral("yarnName"),
+                           QStringLiteral("pattern.yarnName"), snapshot.yarnName, result)
+            || !readStringArray(pattern, QStringLiteral("yarnColors"),
+                                QStringLiteral("pattern.yarnColors"), snapshot.yarnColors, result)
+            || !readString(pattern, QStringLiteral("notes"),
+                           QStringLiteral("pattern.notes"), snapshot.notes, result))) {
+        return result;
+    }
+
+    snapshot.schemaVersion = PatternSnapshot::kCurrentSchemaVersion;
     snapshot.rounds.reserve(rounds.size());
     for (qsizetype index = 0; index < rounds.size(); ++index) {
         Round round;

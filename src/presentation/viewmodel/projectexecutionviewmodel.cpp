@@ -1,6 +1,7 @@
 #include "presentation/viewmodel/projectexecutionviewmodel.h"
 
 #include <QDateTime>
+#include <QSettings>
 
 #include <algorithm>
 #include <utility>
@@ -35,6 +36,7 @@ ProjectExecutionViewModel::ProjectExecutionViewModel(ProjectExecutionModel &mode
     , m_clock(clock ? std::move(clock) : Clock(currentTime))
     , m_steps(this)
 {
+    m_detailedMode = QSettings().value(QStringLiteral("making/detailedMode"), false).toBool();
     m_timer.setInterval(1000);
     connect(&m_timer, &QTimer::timeout,
             this, &ProjectExecutionViewModel::refreshElapsedTime);
@@ -60,6 +62,12 @@ QString ProjectExecutionViewModel::patternName() const
 {
     return m_patternName;
 }
+QString ProjectExecutionViewModel::hookSize() const { return m_hookSize; }
+QString ProjectExecutionViewModel::yarnName() const { return m_yarnName; }
+QStringList ProjectExecutionViewModel::yarnColors() const { return m_yarnColors; }
+QString ProjectExecutionViewModel::notes() const { return m_notes; }
+bool ProjectExecutionViewModel::detailedMode() const noexcept { return m_detailedMode; }
+
 QString ProjectExecutionViewModel::currentRoundLabel() const
 {
     return m_currentRoundLabel;
@@ -211,6 +219,14 @@ bool ProjectExecutionViewModel::abandon()
     return success;
 }
 
+void ProjectExecutionViewModel::setDetailedMode(bool detailed)
+{
+    if (m_detailedMode == detailed) return;
+    m_detailedMode = detailed;
+    QSettings().setValue(QStringLiteral("making/detailedMode"), detailed);
+    emit detailedModeChanged();
+}
+
 void ProjectExecutionViewModel::cancelCompletion()
 {
     setCompletionRequired(false);
@@ -248,6 +264,10 @@ void ProjectExecutionViewModel::refresh()
     const bool hasProject = project != nullptr;
     const QString projectId = hasProject ? project->id() : QString{};
     const QString patternName = hasProject ? project->patternSnapshot().name : QString{};
+    const QString hookSize = hasProject ? project->patternSnapshot().hookSize : QString{};
+    const QString yarnName = hasProject ? project->patternSnapshot().yarnName : QString{};
+    const QStringList yarnColors = hasProject ? project->patternSnapshot().yarnColors : QStringList{};
+    const QString notes = hasProject ? project->patternSnapshot().notes : QString{};
     const QList<ProjectStepItem> items = m_model.stepItems(m_clock());
     const auto current = std::find_if(items.cbegin(), items.cend(),
                                       [](const ProjectStepItem &item) {
@@ -269,7 +289,9 @@ void ProjectExecutionViewModel::refresh()
             && currentStepIndex == stepCount - 1 && currentRepeat == repeatTotal;
 
     const bool projectChangedValue = m_hasProject != hasProject
-            || m_projectId != projectId || m_patternName != patternName;
+            || m_projectId != projectId || m_patternName != patternName
+            || m_hookSize != hookSize || m_yarnName != yarnName
+            || m_yarnColors != yarnColors || m_notes != notes;
     const bool positionChangedValue = m_currentRoundLabel != roundLabel
             || m_currentInstruction != instruction || m_currentRepeat != currentRepeat
             || m_repeatTotal != repeatTotal || m_canMovePrevious != canMovePrevious
@@ -280,6 +302,10 @@ void ProjectExecutionViewModel::refresh()
     m_hasProject = hasProject;
     m_projectId = projectId;
     m_patternName = patternName;
+    m_hookSize = hookSize;
+    m_yarnName = yarnName;
+    m_yarnColors = yarnColors;
+    m_notes = notes;
     m_currentRoundLabel = roundLabel;
     m_currentInstruction = instruction;
     m_currentRepeat = currentRepeat;

@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QSet>
 #include <QStringList>
+#include <QUrl>
 
 namespace gz::presentation {
 
@@ -21,8 +22,14 @@ class PatternEditorViewModel : public QObject
     Q_PROPERTY(QString patternId READ patternId NOTIFY patternIdChanged FINAL)
     Q_PROPERTY(QString name READ name NOTIFY nameChanged FINAL)
     Q_PROPERTY(QString rawText READ rawText NOTIFY rawTextChanged FINAL)
+    Q_PROPERTY(QString hookSize READ hookSize NOTIFY metadataChanged FINAL)
+    Q_PROPERTY(QString yarnName READ yarnName NOTIFY metadataChanged FINAL)
+    Q_PROPERTY(QStringList yarnColors READ yarnColors NOTIFY metadataChanged FINAL)
+    Q_PROPERTY(QString notes READ notes NOTIFY metadataChanged FINAL)
+    Q_PROPERTY(QUrl exampleImageUrl READ exampleImageUrl NOTIFY metadataChanged FINAL)
     Q_PROPERTY(int status READ status NOTIFY statusChanged FINAL)
     Q_PROPERTY(int roundCount READ roundCount NOTIFY roundCountChanged FINAL)
+    Q_PROPERTY(int stepCount READ stepCount NOTIFY stepCountChanged FINAL)
     Q_PROPERTY(bool canSaveDraft READ canSaveDraft NOTIFY validationChanged FINAL)
     Q_PROPERTY(bool canSaveReady READ canSaveReady NOTIFY validationChanged FINAL)
     Q_PROPERTY(QStringList validationPaths READ validationPaths
@@ -40,8 +47,14 @@ public:
     [[nodiscard]] QString patternId() const;
     [[nodiscard]] QString name() const;
     [[nodiscard]] QString rawText() const;
+    [[nodiscard]] QString hookSize() const;
+    [[nodiscard]] QString yarnName() const;
+    [[nodiscard]] QStringList yarnColors() const;
+    [[nodiscard]] QString notes() const;
+    [[nodiscard]] QUrl exampleImageUrl() const;
     [[nodiscard]] int status() const noexcept;
     [[nodiscard]] int roundCount() const noexcept;
+    [[nodiscard]] int stepCount() const noexcept;
     [[nodiscard]] bool canSaveDraft() const noexcept;
     [[nodiscard]] bool canSaveReady() const noexcept;
     [[nodiscard]] QStringList validationPaths() const;
@@ -52,6 +65,14 @@ public:
     Q_INVOKABLE bool load(const QString &patternId);
     Q_INVOKABLE bool changeName(const QString &name);
     Q_INVOKABLE bool changeRawText(const QString &rawText);
+    Q_INVOKABLE bool changeHookSize(const QString &hookSize);
+    Q_INVOKABLE bool changeYarnName(const QString &yarnName);
+    Q_INVOKABLE bool changeYarnColors(const QStringList &yarnColors);
+    Q_INVOKABLE bool changeNotes(const QString &notes);
+    Q_INVOKABLE bool selectExampleImage(const QUrl &sourceUrl);
+    Q_INVOKABLE bool openExampleImagePicker();
+    void acceptPickedExampleImage(const QString &path, const QString &error);
+    Q_INVOKABLE bool clearExampleImage();
     Q_INVOKABLE bool addRound(const QString &label, const QString &sourceText);
     Q_INVOKABLE bool updateRound(int roundIndex,
                                  const QString &label,
@@ -81,8 +102,10 @@ signals:
     void patternIdChanged();
     void nameChanged();
     void rawTextChanged();
+    void metadataChanged();
     void statusChanged();
     void roundCountChanged();
+    void stepCountChanged();
     void validationChanged();
     void errorMessageChanged();
 
@@ -103,7 +126,13 @@ private:
     QString m_patternId;
     QString m_name;
     QString m_rawText;
+    QString m_hookSize;
+    QString m_yarnName;
+    QStringList m_yarnColors;
+    QString m_notes;
+    QUrl m_exampleImageUrl;
     int m_status = static_cast<int>(domain::PatternStatus::Draft);
+    int m_stepCount = 0;
     bool m_canSaveDraft = false;
     bool m_canSaveReady = false;
     QStringList m_validationPaths;

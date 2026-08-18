@@ -38,6 +38,7 @@ DatabaseWriteResult executeMigration(QSqlDatabase &database, int version)
         {},
         QStringLiteral("001_initial.sql"),
         QStringLiteral("002_step_execution_state.sql"),
+        QStringLiteral("003_pattern_metadata_and_projects.sql"),
     };
     if (version < 1 || version >= migrationFiles.size()) {
         return DatabaseWriteResult::failed(

@@ -7,6 +7,9 @@
 #include "domain/patternvalidator.h"
 
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+
 
 namespace gz::database {
 namespace {
@@ -53,6 +56,27 @@ bool hasPersistenceIds(const domain::Pattern& pattern)
     return true;
 }
 
+QString yarnColorsToJson(const QStringList &colors)
+{
+    QJsonArray values;
+    for (const QString &color : colors)
+        values.append(color);
+    return QString::fromUtf8(QJsonDocument(values).toJson(QJsonDocument::Compact));
+}
+
+bool yarnColorsFromJson(const QString &json, QStringList &colors)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
+    if (!document.isArray())
+        return false;
+    for (const QJsonValue &value : document.array()) {
+        if (!value.isString())
+            return false;
+        colors.append(value.toString());
+    }
+    return true;
+}
+
 DatabaseWriteResult queryFailure(const Query& query)
 {
     return DatabaseWriteResult::failed(query.error().code, query.error().message);
@@ -63,12 +87,16 @@ DatabaseWriteResult writePattern(TransactionContext& transaction,
 {
     Query patternQuery(transaction, QStringLiteral("patterns"), QStringLiteral("id"));
     const auto upserted = patternQuery.execute({QStringLiteral(
-        "INSERT INTO patterns(id, name, status, raw_text, created_at, updated_at) "
-        "VALUES(?, ?, ?, ?, ?, ?) "
+        "INSERT INTO patterns(id, name, status, raw_text, hook_size, yarn_name, "
+        "yarn_colors_json, notes, created_at, updated_at) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, "
-        "raw_text = excluded.raw_text, updated_at = excluded.updated_at"),
+        "raw_text = excluded.raw_text, hook_size = excluded.hook_size, "
+        "yarn_name = excluded.yarn_name, yarn_colors_json = excluded.yarn_colors_json, "
+        "notes = excluded.notes, updated_at = excluded.updated_at"),
         {pattern.id, pattern.name, statusToString(pattern.status), pattern.rawText,
-         pattern.createdAt, pattern.updatedAt}});
+         pattern.hookSize, pattern.yarnName, yarnColorsToJson(pattern.yarnColors),
+         pattern.notes, pattern.createdAt, pattern.updatedAt}});
     if (!upserted.success) {
         return DatabaseWriteResult::failed(upserted.error.code, upserted.error.message);
     }
@@ -132,8 +160,8 @@ DatabaseWriteResult writePattern(TransactionContext& transaction,
 DatabaseValueResult<domain::Pattern> loadPattern(Query& query, const QString& patternId)
 {
     const auto patternResult = query.execute({QStringLiteral(
-        "SELECT id, name, status, raw_text, created_at, updated_at "
-        "FROM patterns WHERE id = ?"), {patternId}});
+        "SELECT id, name, status, raw_text, hook_size, yarn_name, yarn_colors_json, notes, "
+        "created_at, updated_at FROM patterns WHERE id = ?"), {patternId}});
     if (!patternResult.success) {
         return DatabaseValueResult<domain::Pattern>::failed(patternResult.error.code,
                                                             patternResult.error.message);
@@ -153,6 +181,15 @@ DatabaseValueResult<domain::Pattern> loadPattern(Query& query, const QString& pa
                                                             QStringLiteral("Pattern 状态无效"));
     }
     pattern.rawText = patternRow.value(QStringLiteral("raw_text")).toString();
+    pattern.hookSize = patternRow.value(QStringLiteral("hook_size")).toString();
+    pattern.yarnName = patternRow.value(QStringLiteral("yarn_name")).toString();
+    if (!yarnColorsFromJson(
+            patternRow.value(QStringLiteral("yarn_colors_json")).toString(),
+            pattern.yarnColors)) {
+        return DatabaseValueResult<domain::Pattern>::failed(
+            DatabaseErrorCode::InvalidData, QStringLiteral("线色数据无效"));
+    }
+    pattern.notes = patternRow.value(QStringLiteral("notes")).toString();
     pattern.createdAt = patternRow.value(QStringLiteral("created_at")).toLongLong();
     pattern.updatedAt = patternRow.value(QStringLiteral("updated_at")).toLongLong();
 
@@ -213,6 +250,20 @@ DatabaseValueResult<domain::Pattern> loadPattern(Query& query, const QString& pa
 
 DatabaseWriteResult PatternRepository::save(const domain::Pattern& pattern) const
 {
+    if (!pattern.id.trimmed().isEmpty()) {
+        Query guard(QStringLiteral("projects"), QStringLiteral("id"));
+        const auto unfinished = guard.execute({QStringLiteral(
+            "SELECT 1 AS found FROM projects WHERE source_pattern_id = ? LIMIT 1"),
+            {pattern.id}});
+        if (!unfinished.success) {
+            return DatabaseWriteResult::failed(unfinished.error.code, unfinished.error.message);
+        }
+        if (!unfinished.rows.isEmpty()) {
+            return DatabaseWriteResult::failed(
+                DatabaseErrorCode::Conflict,
+                QStringLiteral("图解有未完成制作，需先完成或放弃"));
+        }
+    }
     const domain::ValidationResult validation = pattern.status == domain::PatternStatus::Ready
         ? domain::PatternValidator::validateForProject(pattern)
         : domain::PatternValidator::validateForSave(pattern);
@@ -268,16 +319,25 @@ DatabaseValueResult<QList<domain::Pattern>> PatternRepository::loadAll() const
 
 DatabaseWriteResult PatternRepository::remove(const QString& patternId) const
 {
-    Query query(QStringLiteral("patterns"), QStringLiteral("id"));
-    const bool removed = query.delete_(OP::EQ(QStringLiteral("id"), patternId)).perform();
-    if (query.hasError()) {
-        return queryFailure(query);
+    Query query(QStringLiteral("projects"), QStringLiteral("id"));
+    const auto unfinished = query.execute({QStringLiteral(
+        "SELECT 1 AS found FROM projects WHERE source_pattern_id = ? LIMIT 1"), {patternId}});
+    if (!unfinished.success) return DatabaseWriteResult::failed(unfinished.error.code, unfinished.error.message);
+    if (!unfinished.rows.isEmpty()) {
+        return DatabaseWriteResult::failed(DatabaseErrorCode::Conflict,
+                                           QStringLiteral("图解有未完成制作，需先完成或放弃"));
+    }
+
+    Query removeQuery(QStringLiteral("patterns"), QStringLiteral("id"));
+    const bool removed = removeQuery.delete_(OP::EQ(QStringLiteral("id"), patternId)).perform();
+    if (removeQuery.hasError()) {
+        return queryFailure(removeQuery);
     }
     if (!removed) {
         return DatabaseWriteResult::failed(DatabaseErrorCode::NotFound,
                                            QStringLiteral("Pattern 不存在"));
     }
-    return DatabaseWriteResult::succeeded(query.rowsAffected());
+    return DatabaseWriteResult::succeeded(removeQuery.rowsAffected());
 }
 
 } // namespace gz::database

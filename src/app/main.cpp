@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QTextStream>
 #include <QTimer>
 
@@ -25,6 +26,17 @@ void configureDatabasePath(const QStringList &arguments)
                                     : QDir::current().absoluteFilePath(configuredPath));
     QCoreApplication::instance()->setProperty("gzAppDatabasePath", absolutePath);
 }
+
+void configureQaRoute(const QStringList &arguments)
+{
+    const qsizetype pageIndex = arguments.indexOf(QStringLiteral("--qa-page"));
+    if (pageIndex >= 0 && pageIndex + 1 < arguments.size())
+        QCoreApplication::instance()->setProperty("gzAppQaPage", arguments.at(pageIndex + 1));
+
+    const qsizetype patternIndex = arguments.indexOf(QStringLiteral("--qa-pattern-id"));
+    if (patternIndex >= 0 && patternIndex + 1 < arguments.size())
+        QCoreApplication::instance()->setProperty("gzAppQaPatternId", arguments.at(patternIndex + 1));
+}
 }
 
 int main(int argc, char *argv[])
@@ -36,6 +48,7 @@ int main(int argc, char *argv[])
 
     const QStringList arguments = app.arguments();
     configureDatabasePath(arguments);
+    configureQaRoute(arguments);
 
     QQmlApplicationEngine engine;
     QObject::connect(
@@ -45,6 +58,17 @@ int main(int argc, char *argv[])
             [] { QCoreApplication::exit(EXIT_FAILURE); },
             Qt::QueuedConnection);
     engine.loadFromModule("GzApp", "Main");
+
+    const qsizetype screenshotIndex = arguments.indexOf(QStringLiteral("--screenshot"));
+    if (screenshotIndex >= 0 && screenshotIndex + 1 < arguments.size()) {
+        const QString screenshotPath = QFileInfo(arguments.at(screenshotIndex + 1)).absoluteFilePath();
+        QTimer::singleShot(900, &app, [&engine, screenshotPath] {
+            QQuickWindow *window = engine.rootObjects().isEmpty()
+                ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+            const bool saved = window != nullptr && window->grabWindow().save(screenshotPath);
+            QCoreApplication::exit(saved ? EXIT_SUCCESS : EXIT_FAILURE);
+        });
+    }
 
     if (arguments.contains(QStringLiteral("--qml-smoke"))) {
         // 使用非零延迟保证退出检查发生在 app.exec() 启动主事件循环之后。

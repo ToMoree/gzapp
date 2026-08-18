@@ -130,6 +130,10 @@ void PatternEditorModelTest::newPatternSupportsRoundAndStepEditing()
     QVERIFY(fixture.model.newPattern().isSuccess());
     QVERIFY(fixture.model.setName(QStringLiteral("手工图解")).isSuccess());
     QVERIFY(fixture.model.setRawText(QStringLiteral("原始文字")).isSuccess());
+    QVERIFY(fixture.model.setHookSize(QStringLiteral("3.5mm")).isSuccess());
+    QVERIFY(fixture.model.setYarnName(QStringLiteral("棉线")).isSuccess());
+    QVERIFY(fixture.model.setYarnColors({QStringLiteral("#D9CBB6")} ).isSuccess());
+    QVERIFY(fixture.model.setNotes(QStringLiteral("测试备注")).isSuccess());
     QVERIFY(fixture.model.addRound(QStringLiteral("R1"), QStringLiteral("第一圈")).isSuccess());
     QVERIFY(fixture.model.addStep(0, QStringLiteral("短针"), 2).isSuccess());
     QVERIFY(fixture.model.addStep(0, QStringLiteral("加针"), 1).isSuccess());
@@ -143,6 +147,10 @@ void PatternEditorModelTest::newPatternSupportsRoundAndStepEditing()
     QVERIFY(pattern != nullptr);
     QCOMPARE(pattern->name, QStringLiteral("手工图解"));
     QCOMPARE(pattern->rawText, QStringLiteral("原始文字"));
+    QCOMPARE(pattern->hookSize, QStringLiteral("3.5mm"));
+    QCOMPARE(pattern->yarnName, QStringLiteral("棉线"));
+    QCOMPARE(pattern->yarnColors, QStringList{QStringLiteral("#D9CBB6")});
+    QCOMPARE(pattern->notes, QStringLiteral("测试备注"));
     QCOMPARE(pattern->rounds.at(0).id, QStringLiteral("round-2"));
     QCOMPARE(pattern->rounds.at(1).steps.at(0).id, QStringLiteral("step-2"));
     QCOMPARE(pattern->rounds.at(1).steps.at(0).instruction, QStringLiteral("加针修改"));

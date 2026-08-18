@@ -19,6 +19,11 @@ class ProjectExecutionViewModel : public QObject
     Q_PROPERTY(bool busy READ isBusy NOTIFY busyChanged FINAL)
     Q_PROPERTY(QString projectId READ projectId NOTIFY projectChanged FINAL)
     Q_PROPERTY(QString patternName READ patternName NOTIFY projectChanged FINAL)
+    Q_PROPERTY(QString hookSize READ hookSize NOTIFY projectChanged FINAL)
+    Q_PROPERTY(QString yarnName READ yarnName NOTIFY projectChanged FINAL)
+    Q_PROPERTY(QStringList yarnColors READ yarnColors NOTIFY projectChanged FINAL)
+    Q_PROPERTY(QString notes READ notes NOTIFY projectChanged FINAL)
+    Q_PROPERTY(bool detailedMode READ detailedMode WRITE setDetailedMode NOTIFY detailedModeChanged FINAL)
     Q_PROPERTY(QString currentRoundLabel READ currentRoundLabel
                        NOTIFY positionChanged FINAL)
     Q_PROPERTY(QString currentInstruction READ currentInstruction
@@ -48,6 +53,11 @@ public:
     [[nodiscard]] bool isBusy() const noexcept;
     [[nodiscard]] QString projectId() const;
     [[nodiscard]] QString patternName() const;
+    [[nodiscard]] QString hookSize() const;
+    [[nodiscard]] QString yarnName() const;
+    [[nodiscard]] QStringList yarnColors() const;
+    [[nodiscard]] QString notes() const;
+    [[nodiscard]] bool detailedMode() const noexcept;
     [[nodiscard]] QString currentRoundLabel() const;
     [[nodiscard]] QString currentInstruction() const;
     [[nodiscard]] int currentRepeat() const noexcept;
@@ -72,11 +82,13 @@ public:
     Q_INVOKABLE bool finish();
     Q_INVOKABLE bool finishAndRestart();
     Q_INVOKABLE bool abandon();
+    Q_INVOKABLE void setDetailedMode(bool detailed);
     Q_INVOKABLE void cancelCompletion();
     Q_INVOKABLE void clearError();
 
 signals:
     void projectChanged();
+    void detailedModeChanged();
     void busyChanged();
     void positionChanged();
     void timingRunningChanged();
@@ -100,6 +112,11 @@ private:
     bool m_busy = false;
     QString m_projectId;
     QString m_patternName;
+    QString m_hookSize;
+    QString m_yarnName;
+    QStringList m_yarnColors;
+    QString m_notes;
+    bool m_detailedMode = false;
     QString m_currentRoundLabel;
     QString m_currentInstruction;
     int m_currentRepeat = 0;

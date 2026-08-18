@@ -117,6 +117,21 @@ public:
         return DatabaseValueResult<ActiveProject>::succeeded(*stored);
     }
 
+    DatabaseValueResult<ActiveProject> load(const QString &projectId) const override
+    {
+        if (!stored.has_value() || stored->id() != projectId) {
+            return DatabaseValueResult<ActiveProject>::failed(
+                    DatabaseErrorCode::NotFound, QStringLiteral("not found"));
+        }
+        return DatabaseValueResult<ActiveProject>::succeeded(*stored);
+    }
+
+    DatabaseValueResult<QList<ActiveProject>> loadAll() const override
+    {
+        return DatabaseValueResult<QList<ActiveProject>>::succeeded(
+            stored.has_value() ? QList<ActiveProject>{*stored} : QList<ActiveProject>{});
+    }
+
     DatabaseWriteResult updateProgress(const QString &,
                                        const gz::domain::ProjectProgress &,
                                        qint64) const override
@@ -129,6 +144,14 @@ public:
     {
         stored = project;
         return DatabaseWriteResult::succeeded(1);
+    }
+
+    DatabaseWriteResult activate(const QString &projectId, qint64) const override
+    {
+        return stored.has_value() && stored->id() == projectId
+                ? DatabaseWriteResult::succeeded(1)
+                : DatabaseWriteResult::failed(DatabaseErrorCode::NotFound,
+                                              QStringLiteral("not found"));
     }
 
     DatabaseWriteResult remove(const QString &projectId) const override
@@ -167,6 +190,7 @@ private slots:
     void loadFailureKeepsPublishedState();
     void startAndLocalNavigationPreserveActiveProject();
     void invalidStartAndFailedRemoveKeepHomeState();
+    void continuePatternUsesItsExistingProject();
 };
 
 void HomeModelTest::loadWithoutActiveProjectShowsPatternSummaries()
@@ -192,8 +216,9 @@ void HomeModelTest::loadWithActiveProjectSelectsProjectRoute()
     const auto result = fixture.homeModel.load();
 
     QVERIFY(result.isSuccess());
-    QCOMPARE(fixture.homeModel.route(), HomeRoute::Project);
+    QCOMPARE(fixture.homeModel.route(), HomeRoute::Home);
     QVERIFY(fixture.homeModel.hasActiveProject());
+    QCOMPARE(fixture.homeModel.projects().size(), 1);
 }
 
 void HomeModelTest::loadFailureKeepsPublishedState()
@@ -250,6 +275,24 @@ void HomeModelTest::invalidStartAndFailedRemoveKeepHomeState()
     QVERIFY(removed.isSuccess());
     QCOMPARE(removed.outcome, HomeModelOutcome::PatternRemoved);
     QCOMPARE(fixture.homeModel.patterns().size(), 1);
+}
+
+void HomeModelTest::continuePatternUsesItsExistingProject()
+{
+    ModelFixture fixture;
+    QVERIFY(fixture.homeModel.load().isSuccess());
+    QVERIFY(fixture.homeModel.startProject(QStringLiteral("ready-pattern")).isSuccess());
+    QVERIFY(fixture.homeModel.showHome().isSuccess());
+
+    const auto continued = fixture.homeModel.continuePattern(
+            QStringLiteral("ready-pattern"));
+
+    QVERIFY(continued.isSuccess());
+    QCOMPARE(fixture.homeModel.route(), HomeRoute::Project);
+    const auto missing = fixture.homeModel.continuePattern(
+            QStringLiteral("draft-pattern"));
+    QVERIFY(!missing.isSuccess());
+    QCOMPARE(missing.error.code, DatabaseErrorCode::NotFound);
 }
 
 QTEST_GUILESS_MAIN(HomeModelTest)

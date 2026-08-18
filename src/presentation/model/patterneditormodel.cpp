@@ -1,5 +1,7 @@
 #include "presentation/model/patterneditormodel.h"
 
+#include "application/patternimageservice.h"
+
 #include <QUuid>
 #include <QSet>
 
@@ -22,8 +24,10 @@ PatternEditorResult failed(database::DatabaseError error,
 } // namespace
 
 PatternEditorModel::PatternEditorModel(application::PatternService &service,
-                                       IdGenerator idGenerator)
+                                       IdGenerator idGenerator,
+                                       application::PatternImageService *imageService)
     : m_service(service)
+    , m_imageService(imageService)
     , m_idGenerator(idGenerator ? std::move(idGenerator) : IdGenerator(createId))
 {
 }
@@ -49,6 +53,12 @@ domain::ValidationResult PatternEditorModel::draftValidation() const
             ? m_service.validateForSave(*m_pattern) : domain::ValidationResult{};
 }
 
+QUrl PatternEditorModel::exampleImageUrl() const
+{
+    if (!m_pattern.has_value() || m_pattern->imageCards.isEmpty() || !m_imageService) return {};
+    return m_imageService->localUrl(m_pattern->imageCards.first().localAssetKey);
+}
+
 domain::ValidationResult PatternEditorModel::readyValidation() const
 {
     if (!m_pattern.has_value()) {
@@ -61,6 +71,7 @@ domain::ValidationResult PatternEditorModel::readyValidation() const
 
 PatternEditorResult PatternEditorModel::newPattern()
 {
+    cleanupDetachedAssets();
     m_pattern = domain::Pattern{};
     m_pattern->status = domain::PatternStatus::Draft;
     m_isDirty = false;
@@ -69,6 +80,7 @@ PatternEditorResult PatternEditorModel::newPattern()
 
 PatternEditorResult PatternEditorModel::replaceWithDraft(domain::Pattern pattern)
 {
+    cleanupDetachedAssets();
     QSet<QString> ids;
     for (const domain::Round &round : pattern.rounds) {
         if (round.id.isEmpty() || ids.contains(round.id)) {
@@ -94,6 +106,7 @@ PatternEditorResult PatternEditorModel::replaceWithDraft(domain::Pattern pattern
 
 PatternEditorResult PatternEditorModel::load(const QString &patternId)
 {
+    cleanupDetachedAssets();
     auto result = m_service.load(patternId);
     if (!result.isSuccess()) {
         return failed(std::move(result.error));
@@ -118,6 +131,57 @@ PatternEditorResult PatternEditorModel::setRawText(QString rawText)
         return invalid(QStringLiteral("没有正在编辑的 Pattern"));
     }
     m_pattern->rawText = std::move(rawText);
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::setHookSize(QString hookSize)
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    m_pattern->hookSize = std::move(hookSize);
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::setYarnName(QString yarnName)
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    m_pattern->yarnName = std::move(yarnName);
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::setYarnColors(QStringList yarnColors)
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    m_pattern->yarnColors = std::move(yarnColors);
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::setNotes(QString notes)
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    m_pattern->notes = std::move(notes);
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::setExampleImage(const QUrl &sourceUrl)
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    if (!m_imageService) return invalid(QStringLiteral("图片服务不可用"));
+    auto imported = m_imageService->importImage(sourceUrl);
+    if (!imported.isSuccess()) return failed(std::move(imported.error));
+    if (!m_pattern->imageCards.isEmpty()) {
+        m_pendingAssetCleanup.append(m_pattern->imageCards.first().localAssetKey);
+    }
+    m_pattern->imageCards = {*imported.value};
+    return changed();
+}
+
+PatternEditorResult PatternEditorModel::clearExampleImage()
+{
+    if (!m_pattern.has_value()) return invalid(QStringLiteral("没有正在编辑的 Pattern"));
+    if (!m_pattern->imageCards.isEmpty()) {
+        m_pendingAssetCleanup.append(m_pattern->imageCards.first().localAssetKey);
+        m_pattern->imageCards.clear();
+    }
     return changed();
 }
 
@@ -256,6 +320,7 @@ PatternEditorResult PatternEditorModel::save(domain::PatternStatus status)
     }
     m_pattern = std::move(*result.value);
     m_isDirty = false;
+    cleanupDetachedAssets();
     return {PatternEditorOutcome::Saved, {}, {}};
 }
 
@@ -311,6 +376,20 @@ bool PatternEditorModel::validStepIndex(int roundIndex, int stepIndex) const noe
     return validRoundIndex(roundIndex) && stepIndex >= 0
             && static_cast<qsizetype>(stepIndex)
                     < m_pattern->rounds.at(roundIndex).steps.size();
+}
+
+void PatternEditorModel::cleanupDetachedAssets()
+{
+    if (m_imageService && m_pattern.has_value() && m_pattern->id.isEmpty()) {
+        for (const domain::ImageCard &card : std::as_const(m_pattern->imageCards))
+            m_pendingAssetCleanup.append(card.localAssetKey);
+    }
+    if (m_imageService) {
+        for (const QString &assetKey : std::as_const(m_pendingAssetCleanup)) {
+            (void)m_imageService->removeIfUnreferenced(assetKey);
+        }
+    }
+    m_pendingAssetCleanup.clear();
 }
 
 } // namespace gz::presentation

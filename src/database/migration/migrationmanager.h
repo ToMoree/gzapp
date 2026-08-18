@@ -7,7 +7,7 @@ namespace gz::database {
 class MigrationManager
 {
 public:
-    static constexpr int kCurrentSchemaVersion = 2;
+    static constexpr int kCurrentSchemaVersion = 3;
 
     [[nodiscard]] DatabaseValueResult<int> currentVersion() const;
     [[nodiscard]] DatabaseWriteResult migrate() const;

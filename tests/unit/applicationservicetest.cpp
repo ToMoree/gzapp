@@ -2,6 +2,7 @@
 #include "application/patternservice.h"
 #include "application/projectservice.h"
 #include "database/sp_call/activeprojectrepository.h"
+#include "database/sp_call/completionsummaryrepository.h"
 #include "database/sp_call/patternrepository.h"
 #include "recognition/ocrengine.h"
 
@@ -18,6 +19,7 @@ using gz::database::ActiveProjectRepository;
 using gz::database::DatabaseErrorCode;
 using gz::database::DatabaseValueResult;
 using gz::database::DatabaseWriteResult;
+using gz::database::CompletionSummaryRepository;
 using gz::database::PatternRepository;
 using gz::domain::ActiveProject;
 using gz::domain::NavigationOutcome;
@@ -160,6 +162,42 @@ public:
     }
 };
 
+class FakeCompletionSummaryRepository final : public CompletionSummaryRepository
+{
+public:
+    explicit FakeCompletionSummaryRepository(FakeProjectRepository &projects)
+        : projectRepository(projects)
+    {
+    }
+
+    mutable std::optional<gz::domain::CompletionSummary> stored;
+    FakeProjectRepository &projectRepository;
+
+    DatabaseWriteResult completeProject(
+            const QString &projectId,
+            const gz::domain::CompletionSummary &summary) const override
+    {
+        if (!projectRepository.stored.has_value()
+                || projectRepository.stored->id() != projectId) {
+            return DatabaseWriteResult::failed(DatabaseErrorCode::NotFound,
+                                               QStringLiteral("not found"));
+        }
+        stored = summary;
+        projectRepository.stored.reset();
+        return DatabaseWriteResult::succeeded(2);
+    }
+
+    DatabaseValueResult<QList<gz::domain::CompletionSummary>> loadForPattern(
+            const QString &patternId) const override
+    {
+        QList<gz::domain::CompletionSummary> values;
+        if (stored.has_value() && stored->patternId == patternId)
+            values.append(*stored);
+        return DatabaseValueResult<QList<gz::domain::CompletionSummary>>::succeeded(
+                std::move(values));
+    }
+};
+
 const gz::domain::StepExecutionState& stateFor(const ActiveProject& project,
                                                 const QString& stepId)
 {
@@ -190,6 +228,7 @@ private slots:
     void jumpRemainsAvailableAfterNormalProgress();
     void failedPersistenceDoesNotPublishNewPosition();
     void finishRequiresLastPositionAndAbandonRemovesProject();
+    void finishWritesCompletionSummaryIncludingCurrentInterval();
 };
 
 void ApplicationServiceTest::imageRecognitionDelegatesToReplaceableEngine()
@@ -463,6 +502,38 @@ void ApplicationServiceTest::finishRequiresLastPositionAndAbandonRemovesProject(
     const auto abandoned = service.abandon();
     QVERIFY(abandoned.success);
     QVERIFY(!projects.stored.has_value());
+}
+
+void ApplicationServiceTest::finishWritesCompletionSummaryIncludingCurrentInterval()
+{
+    FakePatternRepository patterns;
+    FakeProjectRepository projects;
+    FakeCompletionSummaryRepository summaries(projects);
+    qint64 now = 100;
+    int idIndex = 0;
+    ProjectService service(patterns, projects, summaries, [&now] { return now; },
+                           [&idIndex] {
+        return idIndex++ == 0 ? QStringLiteral("project-1")
+                              : QStringLiteral("summary-1");
+    });
+    QVERIFY(service.start(QStringLiteral("pattern-1")).isSuccess());
+    now = 150;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 200;
+    QVERIFY(service.moveNext().isSuccess());
+    now = 240;
+    QVERIFY(service.moveNext().isSuccess());
+
+    now = 300;
+    const auto finished = service.finish();
+
+    QVERIFY(finished.success);
+    QVERIFY(!projects.stored.has_value());
+    QVERIFY(summaries.stored.has_value());
+    QCOMPARE(summaries.stored->id, QStringLiteral("summary-1"));
+    QCOMPARE(summaries.stored->patternId, QStringLiteral("pattern-1"));
+    QCOMPARE(summaries.stored->completedAt, 300);
+    QCOMPARE(summaries.stored->totalElapsedMs, 200);
 }
 
 QTEST_APPLESS_MAIN(ApplicationServiceTest)

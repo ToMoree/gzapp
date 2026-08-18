@@ -1,5 +1,7 @@
 #include "presentation/model/homemodel.h"
 
+#include "application/patternimageservice.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -11,7 +13,8 @@ HomeModelResult failed(database::DatabaseError error)
     return {HomeModelOutcome::Failed, std::move(error)};
 }
 
-QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns)
+QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns,
+                                        application::PatternImageService *imageService)
 {
     QList<PatternSummaryItem> items;
     items.reserve(patterns.size());
@@ -21,7 +24,43 @@ QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns)
                       pattern.status,
                       pattern.createdAt,
                       pattern.updatedAt,
-                      pattern.status == domain::PatternStatus::Ready});
+                      pattern.status == domain::PatternStatus::Ready,
+                      pattern.hookSize,
+                      pattern.yarnName,
+                      pattern.yarnColors,
+                      pattern.notes,
+                      imageService && !pattern.imageCards.isEmpty()
+                              ? imageService->localUrl(pattern.imageCards.first().localAssetKey)
+                              : QUrl{}});
+    }
+    return items;
+}
+
+QList<ProjectSummaryItem> projectSummaries(const QList<domain::ActiveProject> &projects,
+                                               application::PatternImageService *imageService)
+{
+    QList<ProjectSummaryItem> items;
+    for (const domain::ActiveProject &project : projects) {
+        const domain::PatternSnapshot &snapshot = project.patternSnapshot();
+        int total = 0;
+        int ordinal = 0;
+        for (qsizetype roundIndex = 0; roundIndex < snapshot.rounds.size(); ++roundIndex) {
+            for (qsizetype stepIndex = 0; stepIndex < snapshot.rounds.at(roundIndex).steps.size(); ++stepIndex) {
+                if (project.progress().roundIndex == roundIndex
+                    && project.progress().stepIndex == stepIndex) ordinal = total;
+                ++total;
+            }
+        }
+        const domain::Step &step = snapshot.rounds.at(project.progress().roundIndex)
+                                       .steps.at(project.progress().stepIndex);
+        const double within = static_cast<double>(project.progress().currentRepeat)
+                              / qMax(1, step.repeatTotal);
+        const int percent = total > 0 ? qBound(1, qRound((ordinal + within) * 100.0 / total), 99) : 0;
+        items.append({project.id(), project.sourcePatternId(), snapshot.name, step.instruction,
+                      percent, project.status(), project.updatedAt(),
+                      imageService && !snapshot.imageCards.isEmpty()
+                              ? imageService->localUrl(snapshot.imageCards.first().localAssetKey)
+                              : QUrl{}});
     }
     return items;
 }
@@ -29,9 +68,11 @@ QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns)
 } // namespace
 
 HomeModel::HomeModel(application::PatternService &patternService,
-                     ProjectExecutionModel &projectModel)
+                     ProjectExecutionModel &projectModel,
+                     application::PatternImageService *imageService)
     : m_patternService(patternService)
     , m_projectModel(projectModel)
+    , m_imageService(imageService)
 {
 }
 
@@ -43,6 +84,25 @@ HomeRoute HomeModel::route() const noexcept
 const QList<PatternSummaryItem> &HomeModel::patterns() const noexcept
 {
     return m_patterns;
+}
+
+const QList<ProjectSummaryItem> &HomeModel::projects() const noexcept
+{
+    return m_projects;
+}
+
+const ProjectSummaryItem *HomeModel::activeProject() const noexcept
+{
+    for (const ProjectSummaryItem &item : m_projects)
+        if (item.status == domain::ProjectStatus::Active) return &item;
+    return nullptr;
+}
+
+bool HomeModel::patternHasProject(const QString &patternId) const noexcept
+{
+    return std::any_of(m_projects.cbegin(), m_projects.cend(), [&patternId](const auto &item) {
+        return item.patternId == patternId;
+    });
 }
 
 bool HomeModel::hasActiveProject() const noexcept
@@ -62,8 +122,11 @@ HomeModelResult HomeModel::load()
         return failed(projectResult.error);
     }
 
-    m_patterns = summaries(*patternsResult.value);
-    m_route = m_projectModel.hasProject() ? HomeRoute::Project : HomeRoute::Home;
+    const auto projectsResult = m_projectModel.loadAll();
+    if (!projectsResult.isSuccess()) return failed(std::move(projectsResult.error));
+    m_patterns = summaries(*patternsResult.value, m_imageService);
+    m_projects = projectSummaries(*projectsResult.value, m_imageService);
+    m_route = HomeRoute::Home;
     return {HomeModelOutcome::Loaded, {}};
 }
 
@@ -73,12 +136,43 @@ HomeModelResult HomeModel::startProject(const QString &patternId)
     if (!result.isSuccess()) {
         return failed(result.error);
     }
+    const auto projectsResult = m_projectModel.loadAll();
+    if (!projectsResult.isSuccess()) return failed(std::move(projectsResult.error));
+    m_projects = projectSummaries(*projectsResult.value, m_imageService);
     m_route = HomeRoute::Project;
     return {HomeModelOutcome::ProjectStarted, {}};
 }
 
+HomeModelResult HomeModel::continueProject(const QString &projectId)
+{
+    const ProjectModelResult result = m_projectModel.switchTo(projectId);
+    if (!result.isSuccess()) return failed(result.error);
+    const auto projectsResult = m_projectModel.loadAll();
+    if (!projectsResult.isSuccess()) return failed(std::move(projectsResult.error));
+    m_projects = projectSummaries(*projectsResult.value, m_imageService);
+    m_route = HomeRoute::Project;
+    return {HomeModelOutcome::RouteChanged, {}};
+}
+
+HomeModelResult HomeModel::continuePattern(const QString &patternId)
+{
+    const auto match = std::find_if(m_projects.cbegin(), m_projects.cend(),
+                                    [&patternId](const ProjectSummaryItem &item) {
+        return item.patternId == patternId;
+    });
+    if (match == m_projects.cend()) {
+        return failed({database::DatabaseErrorCode::NotFound,
+                       QStringLiteral("该图解没有未完成制作")});
+    }
+    return continueProject(match->projectId);
+}
+
 HomeModelResult HomeModel::removePattern(const QString &patternId)
 {
+    if (patternHasProject(patternId)) {
+        return failed({database::DatabaseErrorCode::Conflict,
+                       QStringLiteral("图解有未完成制作，需先完成或放弃")});
+    }
     const database::DatabaseWriteResult result = m_patternService.remove(patternId);
     if (!result.success) {
         return failed(result.error);

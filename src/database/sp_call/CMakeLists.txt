@@ -1,6 +1,8 @@
 qt_add_library(database_sp_call STATIC
     activeprojectrepository.cpp
     activeprojectrepository.h
+    completionsummaryrepository.cpp
+    completionsummaryrepository.h
     imageassetrepository.cpp
     imageassetrepository.h
     patternrepository.cpp

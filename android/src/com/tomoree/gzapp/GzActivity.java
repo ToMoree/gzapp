@@ -13,9 +13,15 @@ import java.io.InputStream;
 
 public class GzActivity extends QtActivity {
     private static final int IMAGE_PICK_REQUEST = 4107;
+    private static final int PATTERN_IMAGE_PICK_REQUEST = 4108;
     private static GzActivity currentActivity;
 
+    public static GzActivity currentActivity() {
+        return currentActivity;
+    }
+
     private static native void nativeImageSelected(String path, String error);
+    private static native void nativePatternImageSelected(String path, String error);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -45,14 +51,38 @@ public class GzActivity extends QtActivity {
         return true;
     }
 
+    public static boolean pickPatternImage() {
+        GzActivity activity = currentActivity;
+        if (activity == null) return false;
+        activity.runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            activity.startActivityForResult(intent, PATTERN_IMAGE_PICK_REQUEST);
+        });
+        return true;
+    }
+
+    public static boolean backgroundApplication() {
+        GzActivity activity = currentActivity;
+        if (activity == null) return false;
+        activity.runOnUiThread(() -> activity.moveTaskToBack(true));
+        return true;
+    }
+
+    private static void notifyImageSelected(int requestCode, String path, String error) {
+        if (requestCode == PATTERN_IMAGE_PICK_REQUEST) nativePatternImageSelected(path, error);
+        else nativeImageSelected(path, error);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode != IMAGE_PICK_REQUEST) {
+        if (requestCode != IMAGE_PICK_REQUEST && requestCode != PATTERN_IMAGE_PICK_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
         }
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
-            nativeImageSelected("", "");
+            notifyImageSelected(requestCode, "", "");
             return;
         }
 
@@ -62,7 +92,7 @@ public class GzActivity extends QtActivity {
             try (InputStream input = getContentResolver().openInputStream(uri);
                  FileOutputStream output = new FileOutputStream(selected)) {
                 if (input == null) {
-                    nativeImageSelected("", "Cannot read the selected image");
+                    notifyImageSelected(requestCode, "", "Cannot read the selected image");
                     return;
                 }
                 byte[] buffer = new byte[64 * 1024];
@@ -71,9 +101,9 @@ public class GzActivity extends QtActivity {
                     output.write(buffer, 0, count);
                 }
             }
-            nativeImageSelected(selected.getAbsolutePath(), "");
+            notifyImageSelected(requestCode, selected.getAbsolutePath(), "");
         } catch (Exception exception) {
-            nativeImageSelected("", "Cannot import the selected image: "
+            notifyImageSelected(requestCode, "", "Cannot import the selected image: "
                     + exception.getClass().getSimpleName());
         }
     }

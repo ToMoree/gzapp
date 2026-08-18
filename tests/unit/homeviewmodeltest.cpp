@@ -122,6 +122,12 @@ public:
         return DatabaseValueResult<ActiveProject>::succeeded(*stored);
     }
 
+    DatabaseValueResult<QList<ActiveProject>> loadAll() const override
+    {
+        return DatabaseValueResult<QList<ActiveProject>>::succeeded(
+            stored.has_value() ? QList<ActiveProject>{*stored} : QList<ActiveProject>{});
+    }
+
     DatabaseWriteResult updateProgress(const QString &,
                                        const gz::domain::ProjectProgress &,
                                        qint64) const override

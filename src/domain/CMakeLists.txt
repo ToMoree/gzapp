@@ -1,6 +1,7 @@
 add_library(gz_domain STATIC
     activeproject.cpp
     activeproject.h
+    completionsummary.h
     imagecard.h
     imageasset.h
     pattern.h

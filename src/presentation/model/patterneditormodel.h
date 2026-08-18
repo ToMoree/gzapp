@@ -3,9 +3,13 @@
 #include "application/patternservice.h"
 
 #include <QString>
+#include <QStringList>
+#include <QUrl>
 
 #include <functional>
 #include <optional>
+
+namespace gz::application { class PatternImageService; }
 
 namespace gz::presentation {
 
@@ -36,19 +40,27 @@ public:
     using IdGenerator = std::function<QString()>;
 
     explicit PatternEditorModel(application::PatternService &service,
-                                IdGenerator idGenerator = {});
+                                IdGenerator idGenerator = {},
+                                application::PatternImageService *imageService = nullptr);
 
     [[nodiscard]] bool hasPattern() const noexcept;
     [[nodiscard]] bool isDirty() const noexcept;
     [[nodiscard]] const domain::Pattern *pattern() const noexcept;
     [[nodiscard]] domain::ValidationResult draftValidation() const;
     [[nodiscard]] domain::ValidationResult readyValidation() const;
+    [[nodiscard]] QUrl exampleImageUrl() const;
 
     [[nodiscard]] PatternEditorResult newPattern();
     [[nodiscard]] PatternEditorResult replaceWithDraft(domain::Pattern pattern);
     [[nodiscard]] PatternEditorResult load(const QString &patternId);
     [[nodiscard]] PatternEditorResult setName(QString name);
     [[nodiscard]] PatternEditorResult setRawText(QString rawText);
+    [[nodiscard]] PatternEditorResult setHookSize(QString hookSize);
+    [[nodiscard]] PatternEditorResult setYarnName(QString yarnName);
+    [[nodiscard]] PatternEditorResult setYarnColors(QStringList yarnColors);
+    [[nodiscard]] PatternEditorResult setNotes(QString notes);
+    [[nodiscard]] PatternEditorResult setExampleImage(const QUrl &sourceUrl);
+    [[nodiscard]] PatternEditorResult clearExampleImage();
 
     [[nodiscard]] PatternEditorResult addRound(QString label = {},
                                                QString sourceText = {});
@@ -81,11 +93,14 @@ private:
     [[nodiscard]] QString nextStepId() const;
     [[nodiscard]] bool validRoundIndex(int roundIndex) const noexcept;
     [[nodiscard]] bool validStepIndex(int roundIndex, int stepIndex) const noexcept;
+    void cleanupDetachedAssets();
 
     application::PatternService &m_service;
+    application::PatternImageService *m_imageService = nullptr;
     IdGenerator m_idGenerator;
     std::optional<domain::Pattern> m_pattern;
     bool m_isDirty = false;
+    QStringList m_pendingAssetCleanup;
 };
 
 } // namespace gz::presentation

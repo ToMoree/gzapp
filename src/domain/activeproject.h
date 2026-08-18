@@ -9,6 +9,12 @@
 
 namespace gz::domain {
 
+enum class ProjectStatus
+{
+    Active,
+    Paused,
+};
+
 class ActiveProject
 {
 public:
@@ -18,7 +24,8 @@ public:
                   ProjectProgress progress,
                   qint64 createdAt,
                   qint64 updatedAt,
-                  QList<StepExecutionState> stepStates = {});
+                  QList<StepExecutionState> stepStates = {},
+                  ProjectStatus status = ProjectStatus::Active);
 
     [[nodiscard]] const QString &id() const noexcept;
     [[nodiscard]] const QString &sourcePatternId() const noexcept;
@@ -27,6 +34,7 @@ public:
     [[nodiscard]] qint64 createdAt() const noexcept;
     [[nodiscard]] qint64 updatedAt() const noexcept;
     [[nodiscard]] const QList<StepExecutionState>& stepStates() const noexcept;
+    [[nodiscard]] ProjectStatus status() const noexcept;
 
     void updateProgress(const ProjectProgress &progress, qint64 updatedAt) noexcept;
     void updateExecution(ProjectProgress progress,
@@ -41,6 +49,7 @@ private:
     qint64 m_createdAt = 0;
     qint64 m_updatedAt = 0;
     QList<StepExecutionState> m_stepStates;
+    ProjectStatus m_status = ProjectStatus::Active;
 };
 
 } // namespace gz::domain

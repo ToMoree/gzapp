@@ -27,13 +27,13 @@ This directory is the project's source of truth for product and engineering deci
 
 | Document | Status |
 | --- | --- |
-| `product.md` | MVP creation and execution UX accepted, v1.0 |
-| `requirements.md` | Creation, formatting and forward-jump behavior accepted, v0.9 |
-| `user_flows.md` | Creation, formatting and repeatable forward-jump flow accepted, v0.7 |
-| `architecture.md` | Page navigation and C++ jump capability boundary implemented, v1.8 |
-| `data_model.md` | Schema v2 and generalized forward-jump state documented, v0.7 |
+| `product.md` | Interaction v0.2 product scope accepted, v1.1 |
+| `requirements.md` | Interaction v0.2 product behavior accepted, v1.0 |
+| `user_flows.md` | Multi-project and redesigned navigation flows accepted, v0.8 |
+| `architecture.md` | Interaction v0.2 architecture migration accepted, v1.9 |
+| `data_model.md` | Schema v3 multi-project migration implemented, v0.9 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |
-| `testing.md` | Creation UI, formatting and forward-jump gates established, v1.8 |
+| `testing.md` | Interaction v0.2 implementation gates established, v1.9 |
 | `commit_conventions.md` | Git commit log format adopted, v1.0 |
 | `image_recognition_technical_plan.md` | Text OCR desktop PoC implementation started, v0.2 |
 | `backlog_ideas.md` | Candidate ideas pending validation, v0.1 |

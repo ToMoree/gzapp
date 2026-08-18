@@ -1,4 +1,8 @@
 qt_add_library(gz_presentation_viewmodel STATIC
+    completionhistoryviewmodel.cpp
+    completionhistoryviewmodel.h
+    completionsummarylistmodel.cpp
+    completionsummarylistmodel.h
     imagerecognitionviewmodel.cpp
     imagerecognitionviewmodel.h
     homeviewmodel.cpp

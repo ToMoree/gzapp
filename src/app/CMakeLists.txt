@@ -22,6 +22,16 @@ set(gz_app_qml_files
     "${PROJECT_SOURCE_DIR}/qml/components/SoftCard.qml"
     "${PROJECT_SOURCE_DIR}/qml/dialogs/ConfirmActionDialog.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/HomePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/HomeDashboardPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/LibraryPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/MinePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/PatternDetailPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/PatternEditorV2Page.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/MakingPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/HistoryPage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/pages/SharePage.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/TextureCover.qml"
+    "${PROJECT_SOURCE_DIR}/qml/components/NavIconButton.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/ImageRecognitionPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/NewPatternPage.qml"
     "${PROJECT_SOURCE_DIR}/qml/pages/PatternEditorPage.qml"
@@ -29,9 +39,31 @@ set(gz_app_qml_files
     "${PROJECT_SOURCE_DIR}/qml/pages/TextImportPage.qml"
 )
 
+set(gz_app_resource_files
+    "${PROJECT_SOURCE_DIR}/qml/assets/gzapp/crochet-texture.png"
+    "${PROJECT_SOURCE_DIR}/qml/assets/gzapp/empty-crochet.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/library.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/home.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/user.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/back.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/plus.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/chevron.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/clock.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/play.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/pause.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/share.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/check.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/delete.svg"
+)
+
 foreach(qml_file IN LISTS gz_app_qml_files)
     file(RELATIVE_PATH qml_alias "${PROJECT_SOURCE_DIR}/qml" "${qml_file}")
     set_source_files_properties("${qml_file}" PROPERTIES QT_RESOURCE_ALIAS "${qml_alias}")
+endforeach()
+
+foreach(resource_file IN LISTS gz_app_resource_files)
+    file(RELATIVE_PATH resource_alias "${PROJECT_SOURCE_DIR}/qml" "${resource_file}")
+    set_source_files_properties("${resource_file}" PROPERTIES QT_RESOURCE_ALIAS "${resource_alias}")
 endforeach()
 
 qt_add_qml_module(gz_app
@@ -40,6 +72,8 @@ qt_add_qml_module(gz_app
     QML_FILES
         "${PROJECT_SOURCE_DIR}/qml/Main.qml"
         ${gz_app_qml_files}
+    RESOURCES
+        ${gz_app_resource_files}
     SOURCES
         appcontroller.cpp
         appcontroller.h

@@ -24,6 +24,11 @@ public:
         CanStartRole,
         CreatedAtRole,
         UpdatedAtRole,
+        HookSizeRole,
+        YarnNameRole,
+        YarnColorsRole,
+        NotesRole,
+        CoverUrlRole,
     };
     Q_ENUM(Role)
 

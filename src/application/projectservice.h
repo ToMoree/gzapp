@@ -10,6 +10,7 @@
 namespace gz::database {
 
 class ActiveProjectRepository;
+class CompletionSummaryRepository;
 class PatternRepository;
 
 } // namespace gz::database
@@ -38,10 +39,18 @@ public:
                    database::ActiveProjectRepository& projectRepository,
                    Clock clock = {},
                    IdGenerator idGenerator = {});
+    ProjectService(database::PatternRepository& patternRepository,
+                   database::ActiveProjectRepository& projectRepository,
+                   database::CompletionSummaryRepository& completionRepository,
+                   Clock clock = {},
+                   IdGenerator idGenerator = {});
 
     [[nodiscard]] database::DatabaseValueResult<domain::ActiveProject> start(
         const QString& patternId) const;
     [[nodiscard]] database::DatabaseValueResult<domain::ActiveProject> load() const;
+    [[nodiscard]] database::DatabaseValueResult<QList<domain::ActiveProject>> loadAll() const;
+    [[nodiscard]] database::DatabaseValueResult<domain::ActiveProject> switchTo(
+        const QString &projectId) const;
     [[nodiscard]] ProjectTransitionResult moveNext() const;
     [[nodiscard]] ProjectTransitionResult movePrevious() const;
     [[nodiscard]] ProjectTransitionResult jumpTo(int roundIndex, int stepIndex) const;
@@ -60,6 +69,7 @@ private:
     database::ActiveProjectRepository& m_projectRepository;
     Clock m_clock;
     IdGenerator m_idGenerator;
+    database::CompletionSummaryRepository *m_completionRepository = nullptr;
 };
 
 } // namespace gz::application

@@ -61,6 +61,8 @@ public:
     [[nodiscard]] QList<ProjectStepItem> stepItems(qint64 now) const;
 
     [[nodiscard]] ProjectModelResult load();
+    [[nodiscard]] database::DatabaseValueResult<QList<domain::ActiveProject>> loadAll() const;
+    [[nodiscard]] ProjectModelResult switchTo(const QString &projectId);
     [[nodiscard]] ProjectModelResult start(const QString &patternId);
     [[nodiscard]] ProjectModelResult moveNext();
     [[nodiscard]] ProjectModelResult movePrevious();

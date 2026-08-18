@@ -1,6 +1,7 @@
 #include "application/projectservice.h"
 
 #include "database/sp_call/activeprojectrepository.h"
+#include "database/sp_call/completionsummaryrepository.h"
 #include "database/sp_call/patternrepository.h"
 #include "domain/patternvalidator.h"
 
@@ -105,20 +106,20 @@ ProjectService::ProjectService(database::PatternRepository& patternRepository,
 {
 }
 
+ProjectService::ProjectService(database::PatternRepository& patternRepository,
+                               database::ActiveProjectRepository& projectRepository,
+                               database::CompletionSummaryRepository& completionRepository,
+                               Clock clock,
+                               IdGenerator idGenerator)
+    : ProjectService(patternRepository, projectRepository, std::move(clock),
+                     std::move(idGenerator))
+{
+    m_completionRepository = &completionRepository;
+}
+
 database::DatabaseValueResult<domain::ActiveProject> ProjectService::start(
     const QString& patternId) const
 {
-    const auto active = m_projectRepository.load();
-    if (active.isSuccess()) {
-        return database::DatabaseValueResult<domain::ActiveProject>::failed(
-            database::DatabaseErrorCode::Conflict,
-            QStringLiteral("已有正在进行的 Project"));
-    }
-    if (active.error.code != database::DatabaseErrorCode::NotFound) {
-        return database::DatabaseValueResult<domain::ActiveProject>::failed(
-            active.error.code, active.error.message);
-    }
-
     const auto patternResult = m_patternRepository.load(patternId);
     if (!patternResult.isSuccess()) {
         return database::DatabaseValueResult<domain::ActiveProject>::failed(
@@ -144,7 +145,11 @@ database::DatabaseValueResult<domain::ActiveProject> ProjectService::start(
                                      pattern.id,
                                      pattern.name,
                                      pattern.rounds,
-                                     pattern.imageCards};
+                                     pattern.imageCards,
+                                     pattern.hookSize,
+                                     pattern.yarnName,
+                                     pattern.yarnColors,
+                                     pattern.notes};
     const QString firstStepId = snapshot.rounds.first().steps.first().id;
     domain::ActiveProject project(projectId,
                                   pattern.id,
@@ -168,6 +173,23 @@ database::DatabaseValueResult<domain::ActiveProject> ProjectService::start(
 database::DatabaseValueResult<domain::ActiveProject> ProjectService::load() const
 {
     return m_projectRepository.load();
+}
+
+database::DatabaseValueResult<QList<domain::ActiveProject>> ProjectService::loadAll() const
+{
+    return m_projectRepository.loadAll();
+}
+
+database::DatabaseValueResult<domain::ActiveProject> ProjectService::switchTo(
+    const QString &projectId) const
+{
+    const qint64 now = m_clock();
+    const auto switched = m_projectRepository.activate(projectId, now);
+    if (!switched.success) {
+        return database::DatabaseValueResult<domain::ActiveProject>::failed(
+            switched.error.code, switched.error.message);
+    }
+    return m_projectRepository.load(projectId);
 }
 
 ProjectTransitionResult ProjectService::moveNext() const
@@ -372,7 +394,34 @@ database::DatabaseWriteResult ProjectService::finish() const
             database::DatabaseErrorCode::InvalidData,
             QStringLiteral("Project 尚未到达最终位置"));
     }
-    return m_projectRepository.remove(loaded.value->id());
+    if (m_completionRepository == nullptr) {
+        return m_projectRepository.remove(loaded.value->id());
+    }
+
+    const qint64 now = m_clock();
+    if (now < loaded.value->updatedAt()) {
+        return database::DatabaseWriteResult::failed(
+            database::DatabaseErrorCode::InvalidData,
+            QStringLiteral("系统时间早于上次保存时间"));
+    }
+    qint64 totalElapsedMs = 0;
+    for (domain::StepExecutionState state : loaded.value->stepStates()) {
+        if (!stopInterval(state, now)) {
+            return database::DatabaseWriteResult::failed(
+                database::DatabaseErrorCode::InvalidData,
+                QStringLiteral("Active Step 计时状态无效"));
+        }
+        totalElapsedMs += state.accumulatedElapsedMs;
+    }
+    const QString summaryId = m_idGenerator();
+    if (summaryId.trimmed().isEmpty()) {
+        return database::DatabaseWriteResult::failed(
+            database::DatabaseErrorCode::InvalidData,
+            QStringLiteral("无法生成完成摘要标识"));
+    }
+    return m_completionRepository->completeProject(
+        loaded.value->id(),
+        {summaryId, loaded.value->sourcePatternId(), now, totalElapsedMs});
 }
 
 database::DatabaseWriteResult ProjectService::abandon() const

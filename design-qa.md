@@ -1,35 +1,31 @@
 # Design QA
 
-## Comparison setup
+检查日期：2026-08-18
 
-- Reference: `C:/Users/R9000P/AppData/Local/Temp/codex-clipboard-49eea48e-88cf-4479-9d70-da7808075005.jpg`
-- Implementation captures: `build/design-qa/home.png`, `build/design-qa/text-import.png`, `build/design-qa/editor.png`, `build/design-qa/project-final.png`
-- Reference dimensions: 1279 x 1706; it contains two framed mobile screens.
-- Implementation viewport: 420 x 760 logical pixels; Windows capture including the title bar is 436 x 799 pixels.
-- Checked states: empty home, pattern card, new-pattern entry, pasted-text import, editor validation, and an active project at R1.
-- Scope: visual-language comparison rather than pixel-identical content cloning. The reference is a food-recording product; this app keeps its crochet workflow and data hierarchy.
+## 对照范围
 
-## Required visual surfaces
+- 视觉基准：`srs/design/界面效果图/views/` 下的 390 × 844 设计稿；
+- 实现截图：`build/design-qa/current/`；
+- 同图对照：`home-compare.png`、`library-compare.png`、`detail-compare.png`、
+  `editor-compare.png`、`making-compare.png`、`share-compare.png`、
+  `history-compare.png`、`mine-compare.png`；
+- 覆盖主页、图解库、详情、编辑器、制作中、分享、空历史和我的。
 
-- Typography: bold, compact page titles; clear primary/secondary hierarchy; no decorative display font dependency.
-- Spacing: generous page margins, large card breathing room, consistent 8/12/16/24 spacing rhythm.
-- Colors: warm near-white canvas and cards, sage-green primary actions and active state, muted orange secondary state, restrained red destructive/error state.
-- Shapes: large-radius cards, pill buttons, thin low-contrast borders, floating bottom action surface.
-- Assets: no food/sticker imagery was copied because it is not product content. Current screens do not require an image asset to communicate state; future pattern image cards should use real user images rather than placeholders.
-- Copy: existing crochet terminology and actions remain unchanged.
+## 检查结果
 
-## Comparison history
+- P0：无。页面均可创建并完成真实截图，未发现遮挡主操作、无法返回或内容不可读的问题；
+- P1：分享页首次截图发现预览宽度为零、步骤文本重叠，已修复并由
+  最新 `share.png` 复核；
+- P1：图解库原搜索框没有实现筛选，已移除，避免伪装成可用能力；
+- P1：详情页补回删除入口和确认流程；有未完成 Project 时沿用编辑限制，不允许删除；
+- P2：图解库卡片补充真实线色、线名、钩针和修改日期；没有填写的元数据不占位；
+- P2：详情和分享长图补充线色圆点，只展示用户实际填写的信息；
+- P2：编辑器删除步骤改用 SVG 图标，核心触控目标统一为至少 48 × 48；
+- P2：“我的”中的备份、恢复和全量导出明确标为“计划中”，不再使用可点击箭头暗示能力已实现；
+- P3：实现采用 Qt Material 控件的字重和留白，因此与静态设计稿不是逐像素一致；信息层级、
+  暖白/鼠尾草绿视觉语言、圆角卡片、主次操作和空状态保持一致。
 
-### Pass 1
+## 结论
 
-- P2: the first canvas green was stronger than the reference. Changed the canvas to a warmer, lighter `#F4F6F1`.
-- P2: compact `开始` actions collapsed to an ellipsis under Material control padding. Reduced shared button padding and widened the step action pill.
-- P2: the editor source-text field was visually cramped. Added a stable preferred height and top alignment.
-- P3: the implementation is intentionally less image-heavy than the reference because pattern image-card content is not yet present.
-
-### Final assessment
-
-- Full view: passed for the requested soft, warm, rounded, low-contrast visual language.
-- Focused regions: headers, cards, primary/secondary buttons, editor fields, step status, and bottom action bar were inspected separately.
-- Functional states remain visually distinct without depending on color alone: labels, button copy, card prominence, and elapsed time reinforce the state.
-- Result: passed. Remaining image richness belongs to the later pattern-image-card feature, not this styling pass.
+核心页面视觉检查通过。当前无阻塞交付的 P0/P1 差异；后续 Android 真机仍需复核状态栏、
+底部手势区、系统字体放大和横屏布局。

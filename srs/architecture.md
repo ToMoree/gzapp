@@ -1,8 +1,8 @@
 # 系统架构
 
-状态：App 依赖装配、QML 类型注册和首批实际页面已实现
-版本：1.8
-更新日期：2026-08-06
+状态：交互设计 v0.2 架构迁移已接受，实施中
+版本：1.9
+更新日期：2026-08-18
 
 ## 1. 架构目标
 
@@ -11,7 +11,8 @@
 - Android 单平台首发；
 - Pattern 创建、Project 执行、保存和恢复全程离线可用；
 - QML 界面与 C++ 业务逻辑分离；
-- SQLite 事务满足进度更新和 Project 删除的原子性要求；
+- SQLite 事务满足进度更新、Project 切换、完成摘要和 Project 删除的原子性要求；
+- 多个未完成 Project 中任一时刻最多一个 active；
 - Project 使用不可变 JSON 快照，不受后续 Pattern 编辑影响；
 - 桌面端可以快速构建和运行，用于开发调试，但不是 MVP 交付平台；
 - 发布产物满足 Qt LGPL 及所用第三方组件的许可证义务。
@@ -42,7 +43,8 @@ Android 工具链基线：
 
 MVP 是无账号、无服务端、无云同步的单机应用。运行时数据只存在于 App 私有本地存储：
 
-- SQLite 保存 Pattern、结构化步骤、Project、进度、图片元数据和模式版本；
+- SQLite 保存 Pattern、主题元数据、多个未完成 Project、完成摘要、进度、图片元数据和模式版本；
+- QSettings 保存简约/详细模式和稳定的本地示例身份；
 - App 私有文件目录保存导入的图片及缩略图；
 - Android 系统能力只负责图片选择、应用生命周期和文件访问等平台集成；
 - QML 不直接访问数据库、文件系统或 Android 平台 API。
@@ -77,6 +79,7 @@ SQLite 数据库与 App 私有图片目录
 - `QAbstractListModel` 及其他面向界面组织数据的 C++ Model 放在 `presentation/model`；
 - C++ 类型注册到 QML 类型系统，不把 context property 作为默认集成方式；
 - QML 不包含 SQL、持久化事务或 Project 推进算法。
+- QML 使用一级底部导航和次级页面栈；主页、图解库、我的不直接持有数据库状态；
 - QML 页面负责新建方式选择、格式检查后的直接导航和步骤折叠视觉状态；是否允许向后
   跳步由 C++ Model 的 `canStart` 角色提供，QML 不自行推导业务位置。
 
@@ -140,8 +143,8 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - SQLite 数据库文件位于 App 私有数据目录；
 - 启用外键约束，并用显式 schema 版本管理迁移；
 - Pattern、Round、Step 和图片卡片使用规范化关系表保存，便于独立编辑和排序；
-- Active Project 使用单行表保存进度和不可变 JSON 快照，并由数据库约束保证最多一行；
-- Active Project 的 Step 状态和累计用时独立于不可变快照保存，schema v2 使用 `active_project_step_states`；
+- 未完成 Project 使用多行表保存进度和不可变 JSON 快照，并由部分唯一索引保证最多一个 active；
+- Project 的 Step 状态和累计用时独立于不可变快照保存在 `project_step_states`；
 - Active Project 与图片资源之间使用独立引用表，保证删除 Pattern 后仍可保护 Project 所需图片；
 - `patternSnapshot` 以带 `schemaVersion` 的 JSON 文本保存；
 - Pattern 和 Active Project 通过稳定资源键共享图片文件，不为 Project 重复复制文件；
@@ -158,7 +161,7 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - App 进入后台或被终止不能成为唯一保存时机，每次推进和重新开始时即保存；
 - Step 计时由 C++ 领域/应用逻辑计算，QML 只展示；任一时刻最多有一个 active Step；
 - App 进入后台、锁屏或关闭时停止当前计时间隔并保存累计值，回到前台后从累计值开启新计时间隔；后台停留时间不计入；
-- 启动时先读取 Active Project，再决定进入制作页或首页；
+- 启动时读取全部未完成 Project，但始终先进入主页；用户明确继续后才进入制作页；
 - `AppController` 作为组合根持有 Repository、Service、Model 和 ViewModel，QML 只使用
   由它暴露的长生命周期 ViewModel，不自行构造业务依赖；
 - App 生命周期状态由组合根转发给制作 ViewModel，后台和前台切换产生显式的暂停与恢复持久化；
@@ -202,6 +205,14 @@ Repository 必须逐个迁移和回归；上一个阶段未通过对应测试，
 - 维护第三方软件清单，并在发布检查中验证各自许可证义务。
 
 若某次发布无法确认满足 LGPL，必须在发布前改用合适的商业许可或调整依赖与分发方式。
+
+### 7.3 v0.2 页面与服务边界
+
+- Home 只读取 active/paused Project 摘要并发起原子切换；
+- Library 读取 Pattern 摘要，Detail 组合 Pattern、未完成 Project 和 Completion Summary；
+- PatternEditor 保存后返回 Detail，保存并开始由应用层串联 Pattern 保存与 Project 创建；
+- Share 服务负责离屏渲染、本地文件写入和系统分享，不进入 QML 业务逻辑；
+- Preference 服务封装 QSettings，制作 ViewModel 只读取展示模式。
 
 ## 9. 主要技术风险
 

@@ -1,9 +1,26 @@
 #include "presentation/viewmodel/patterneditorviewmodel.h"
 
 #include <utility>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#include <QPointer>
+#endif
 
 namespace gz::presentation {
 namespace {
+
+#ifdef Q_OS_ANDROID
+QPointer<PatternEditorViewModel> g_patternImagePickerTarget;
+
+QString fromPatternJString(JNIEnv *environment, jstring value)
+{
+    if (!value) return {};
+    const char *utf8 = environment->GetStringUTFChars(value, nullptr);
+    const QString result = QString::fromUtf8(utf8);
+    environment->ReleaseStringUTFChars(value, utf8);
+    return result;
+}
+#endif
 
 QStringList issuePaths(const domain::ValidationResult &validation)
 {
@@ -15,6 +32,21 @@ QStringList issuePaths(const domain::ValidationResult &validation)
 }
 
 } // namespace
+
+#ifdef Q_OS_ANDROID
+extern "C" JNIEXPORT void JNICALL
+Java_com_tomoree_gzapp_GzActivity_nativePatternImageSelected(
+        JNIEnv *environment, jclass, jstring path, jstring error)
+{
+    const QString selectedPath = fromPatternJString(environment, path);
+    const QString selectedError = fromPatternJString(environment, error);
+    const QPointer<PatternEditorViewModel> target = g_patternImagePickerTarget;
+    if (!target) return;
+    QMetaObject::invokeMethod(target, [target, selectedPath, selectedError] {
+        if (target) target->acceptPickedExampleImage(selectedPath, selectedError);
+    });
+}
+#endif
 
 PatternEditorViewModel::PatternEditorViewModel(PatternEditorModel &model,
                                                QObject *parent)
@@ -55,6 +87,15 @@ QString PatternEditorViewModel::rawText() const
     return m_rawText;
 }
 
+QString PatternEditorViewModel::hookSize() const { return m_hookSize; }
+
+QString PatternEditorViewModel::yarnName() const { return m_yarnName; }
+
+QStringList PatternEditorViewModel::yarnColors() const { return m_yarnColors; }
+
+QString PatternEditorViewModel::notes() const { return m_notes; }
+QUrl PatternEditorViewModel::exampleImageUrl() const { return m_exampleImageUrl; }
+
 int PatternEditorViewModel::status() const noexcept
 {
     return m_status;
@@ -63,6 +104,11 @@ int PatternEditorViewModel::status() const noexcept
 int PatternEditorViewModel::roundCount() const noexcept
 {
     return m_rounds.rowCount();
+}
+
+int PatternEditorViewModel::stepCount() const noexcept
+{
+    return m_stepCount;
 }
 
 bool PatternEditorViewModel::canSaveDraft() const noexcept
@@ -118,6 +164,60 @@ bool PatternEditorViewModel::changeRawText(const QString &rawText)
 {
     clearError();
     return applyResult(m_model.setRawText(rawText), tr("修改原文"));
+}
+
+bool PatternEditorViewModel::changeHookSize(const QString &hookSize)
+{
+    clearError();
+    return applyResult(m_model.setHookSize(hookSize), tr("修改钩针"));
+}
+
+bool PatternEditorViewModel::changeYarnName(const QString &yarnName)
+{
+    clearError();
+    return applyResult(m_model.setYarnName(yarnName), tr("修改线名"));
+}
+
+bool PatternEditorViewModel::changeYarnColors(const QStringList &yarnColors)
+{
+    clearError();
+    return applyResult(m_model.setYarnColors(yarnColors), tr("修改线色"));
+}
+
+bool PatternEditorViewModel::changeNotes(const QString &notes)
+{
+    clearError();
+    return applyResult(m_model.setNotes(notes), tr("修改备注"));
+}
+
+bool PatternEditorViewModel::selectExampleImage(const QUrl &sourceUrl)
+{
+    return applyResult(m_model.setExampleImage(sourceUrl), QStringLiteral("选择示例图片"));
+}
+
+bool PatternEditorViewModel::openExampleImagePicker()
+{
+#ifdef Q_OS_ANDROID
+    g_patternImagePickerTarget = this;
+    const bool started = QJniObject::callStaticMethod<jboolean>(
+            "com/tomoree/gzapp/GzActivity", "pickPatternImage");
+    if (!started) setErrorMessage(tr("无法打开系统图片选择器"));
+    return started;
+#else
+    return false;
+#endif
+}
+
+void PatternEditorViewModel::acceptPickedExampleImage(
+        const QString &path, const QString &error)
+{
+    if (!error.isEmpty()) { setErrorMessage(error); return; }
+    if (!path.isEmpty()) (void)selectExampleImage(QUrl::fromLocalFile(path));
+}
+
+bool PatternEditorViewModel::clearExampleImage()
+{
+    return applyResult(m_model.clearExampleImage(), QStringLiteral("移除示例图片"));
 }
 
 bool PatternEditorViewModel::addRound(const QString &label, const QString &sourceText)
@@ -239,10 +339,18 @@ void PatternEditorViewModel::refresh()
     const QString patternId = hasPattern ? pattern->id : QString{};
     const QString name = hasPattern ? pattern->name : QString{};
     const QString rawText = hasPattern ? pattern->rawText : QString{};
+    const QString hookSize = hasPattern ? pattern->hookSize : QString{};
+    const QString yarnName = hasPattern ? pattern->yarnName : QString{};
+    const QStringList yarnColors = hasPattern ? pattern->yarnColors : QStringList{};
+    const QString notes = hasPattern ? pattern->notes : QString{};
+    const QUrl exampleImageUrl = hasPattern ? m_model.exampleImageUrl() : QUrl{};
     const int status = hasPattern ? static_cast<int>(pattern->status)
                                   : static_cast<int>(domain::PatternStatus::Draft);
     const QList<domain::Round> rounds = hasPattern ? pattern->rounds
                                                     : QList<domain::Round>{};
+    int stepCount = 0;
+    for (const domain::Round &round : rounds)
+        stepCount += static_cast<int>(round.steps.size());
     const bool dirty = m_model.isDirty();
     const domain::ValidationResult draftValidation = m_model.draftValidation();
     const domain::ValidationResult readyValidation = m_model.readyValidation();
@@ -255,8 +363,12 @@ void PatternEditorViewModel::refresh()
     const bool patternIdChangedValue = m_patternId != patternId;
     const bool nameChangedValue = m_name != name;
     const bool rawTextChangedValue = m_rawText != rawText;
+    const bool metadataChangedValue = m_hookSize != hookSize || m_yarnName != yarnName
+            || m_yarnColors != yarnColors || m_notes != notes
+            || m_exampleImageUrl != exampleImageUrl;
     const bool statusChangedValue = m_status != status;
     const int oldRoundCount = roundCount();
+    const int oldStepCount = m_stepCount;
     const bool validationChangedValue = m_canSaveDraft != canSaveDraft
             || m_canSaveReady != canSaveReady || m_validationPaths != paths;
 
@@ -265,6 +377,12 @@ void PatternEditorViewModel::refresh()
     m_patternId = patternId;
     m_name = name;
     m_rawText = rawText;
+    m_hookSize = hookSize;
+    m_yarnName = yarnName;
+    m_yarnColors = yarnColors;
+    m_notes = notes;
+    m_exampleImageUrl = exampleImageUrl;
+    m_stepCount = stepCount;
     m_status = status;
     m_canSaveDraft = canSaveDraft;
     m_canSaveReady = canSaveReady;
@@ -277,8 +395,10 @@ void PatternEditorViewModel::refresh()
     if (patternIdChangedValue) emit patternIdChanged();
     if (nameChangedValue) emit nameChanged();
     if (rawTextChangedValue) emit rawTextChanged();
+    if (metadataChangedValue) emit metadataChanged();
     if (statusChangedValue) emit statusChanged();
     if (roundsChangedValue && oldRoundCount != roundCount()) emit roundCountChanged();
+    if (oldStepCount != m_stepCount) emit stepCountChanged();
     if (validationChangedValue) emit validationChanged();
 }
 

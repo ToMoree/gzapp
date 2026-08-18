@@ -1,6 +1,10 @@
 qt_add_library(gz_application STATIC
+    completionhistoryservice.cpp
+    completionhistoryservice.h
     imagerecognitionservice.cpp
     imagerecognitionservice.h
+    patternimageservice.cpp
+    patternimageservice.h
     patternservice.cpp
     patternservice.h
     projectservice.cpp
@@ -18,6 +22,7 @@ target_link_libraries(gz_application PUBLIC
     gz_domain
     gz_recognition
     Qt6::Core
+    Qt6::Gui
 )
 
 if(MSVC)

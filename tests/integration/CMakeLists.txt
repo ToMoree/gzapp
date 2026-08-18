@@ -6,6 +6,7 @@ target_link_libraries(database_repository_tests PRIVATE
     database_migration
     database_sp_call
     gz_domain
+    gz_application
     Qt6::Sql
     Qt6::Test
 )

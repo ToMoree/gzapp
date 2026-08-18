@@ -25,6 +25,10 @@ PatternSnapshot validSnapshot()
     snapshot.imageCards = {
             {QStringLiteral("card-1"), QStringLiteral("asset-1"), 1'700'000'000'000},
     };
+    snapshot.hookSize = QStringLiteral("3.5mm");
+    snapshot.yarnName = QStringLiteral("棉线");
+    snapshot.yarnColors = {QStringLiteral("#D9CBB6"), QStringLiteral("#74855B")};
+    snapshot.notes = QStringLiteral("先钩身体");
     return snapshot;
 }
 
@@ -38,6 +42,7 @@ private slots:
     void roundTripPreservesSnapshot();
     void malformedJsonIsRejected();
     void unsupportedVersionIsRejected();
+    void versionOneSnapshotIsUpgraded();
     void wrongFieldTypeIsRejected();
     void invalidExecutableSnapshotIsRejected();
 };
@@ -68,13 +73,34 @@ void PatternSnapshotJsonTest::unsupportedVersionIsRejected()
 {
     QString json = PatternSnapshotJson::serialize(validSnapshot());
     QJsonObject root = QJsonDocument::fromJson(json.toUtf8()).object();
-    root.insert(QStringLiteral("schemaVersion"), 2);
+    root.insert(QStringLiteral("schemaVersion"), PatternSnapshot::kCurrentSchemaVersion + 1);
 
     const SnapshotJsonResult result = PatternSnapshotJson::deserialize(
             QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));
 
     QVERIFY(!result.isSuccess());
     QCOMPARE(result.error, SnapshotJsonError::UnsupportedSchemaVersion);
+}
+
+void PatternSnapshotJsonTest::versionOneSnapshotIsUpgraded()
+{
+    QJsonObject root = QJsonDocument::fromJson(
+        PatternSnapshotJson::serialize(validSnapshot()).toUtf8()).object();
+    root.insert(QStringLiteral("schemaVersion"), 1);
+    QJsonObject pattern = root.value(QStringLiteral("pattern")).toObject();
+    pattern.remove(QStringLiteral("hookSize"));
+    pattern.remove(QStringLiteral("yarnName"));
+    pattern.remove(QStringLiteral("yarnColors"));
+    pattern.remove(QStringLiteral("notes"));
+    root.insert(QStringLiteral("pattern"), pattern);
+
+    const SnapshotJsonResult result = PatternSnapshotJson::deserialize(
+        QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));
+
+    QVERIFY(result.isSuccess());
+    QCOMPARE(result.snapshot->schemaVersion, PatternSnapshot::kCurrentSchemaVersion);
+    QVERIFY(result.snapshot->hookSize.isEmpty());
+    QVERIFY(result.snapshot->yarnColors.isEmpty());
 }
 
 void PatternSnapshotJsonTest::wrongFieldTypeIsRejected()

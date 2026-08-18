@@ -70,7 +70,7 @@ DatabaseValueResult<bool> ImageAssetRepository::removeIfUnreferenced(
     const auto result = query.execute({QStringLiteral(
         "DELETE FROM image_assets WHERE asset_key = ? "
         "AND NOT EXISTS (SELECT 1 FROM pattern_image_cards WHERE asset_key = ?) "
-        "AND NOT EXISTS (SELECT 1 FROM active_project_asset_refs WHERE asset_key = ?)"),
+        "AND NOT EXISTS (SELECT 1 FROM project_asset_refs WHERE asset_key = ?)"),
         {assetKey, assetKey, assetKey}});
     if (!result.success) {
         return DatabaseValueResult<bool>::failed(result.error.code, result.error.message);

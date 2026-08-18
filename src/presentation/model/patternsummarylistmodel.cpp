@@ -36,6 +36,16 @@ QVariant PatternSummaryListModel::data(const QModelIndex &index, int role) const
         return item.createdAt;
     case UpdatedAtRole:
         return item.updatedAt;
+    case HookSizeRole:
+        return item.hookSize;
+    case YarnNameRole:
+        return item.yarnName;
+    case YarnColorsRole:
+        return item.yarnColors;
+    case NotesRole:
+        return item.notes;
+    case CoverUrlRole:
+        return item.coverUrl;
     default:
         return {};
     }
@@ -50,6 +60,11 @@ QHash<int, QByteArray> PatternSummaryListModel::roleNames() const
         {CanStartRole, QByteArrayLiteral("canStart")},
         {CreatedAtRole, QByteArrayLiteral("createdAt")},
         {UpdatedAtRole, QByteArrayLiteral("updatedAt")},
+        {HookSizeRole, QByteArrayLiteral("hookSize")},
+        {YarnNameRole, QByteArrayLiteral("yarnName")},
+        {YarnColorsRole, QByteArrayLiteral("yarnColors")},
+        {NotesRole, QByteArrayLiteral("notes")},
+        {CoverUrlRole, QByteArrayLiteral("coverUrl")},
     };
 }
 
