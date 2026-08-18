@@ -1,0 +1,24 @@
+{
+  "runId": "gzapp-ui-v0.2-2026-08-14",
+  "fileKey": "q8xgfmDY98q3A5XrHq8voU",
+  "phase": "phase1",
+  "step": "foundations",
+  "entities": {
+    "collections": {},
+    "variables": {},
+    "pages": {
+      "Screens": "0:1"
+    },
+    "components": {},
+    "frames": {
+      "Hello World": "2:2"
+    }
+  },
+  "pendingValidations": [
+    "foundations:metadata",
+    "foundations:screenshot"
+  ],
+  "completedSteps": [
+    "phase0"
+  ]
+}
