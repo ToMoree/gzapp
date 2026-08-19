@@ -10,77 +10,123 @@ Page {
     signal imageRecognitionRequested
     signal stepByStepRequested
 
-    padding: 20
+    padding: AppTheme.spaceLarge
     background: Rectangle {
         color: AppTheme.canvas
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: AppTheme.spaceMedium
+    component CreateMethodCard: AbstractButton {
+        id: card
 
-        PageTitle {
-            Layout.fillWidth: true
-            title: qsTr("新建图解")
-            subtitle: qsTr("选择一种创建方式")
-            onBackRequested: root.backRequested()
-        }
+        required property url iconSource
+        required property string description
 
-        SoftCard {
-            Layout.fillWidth: true
-            fillColor: AppTheme.surfaceAccent
-            outlineColor: "#DDE8CF"
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.max(112, contentRow.implicitHeight + 40)
+        Accessible.name: card.text + qsTr("，") + card.description
+
+        contentItem: RowLayout {
+            id: contentRow
+            spacing: AppTheme.spaceMedium
+
+            Rectangle {
+                Layout.preferredWidth: 52
+                Layout.preferredHeight: 52
+                radius: AppTheme.radiusMedium
+                color: AppTheme.surfaceAccent
+
+                Image {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    source: card.iconSource
+                    sourceSize: Qt.size(24, 24)
+                    fillMode: Image.PreserveAspectFit
+                }
+            }
 
             ColumnLayout {
-                anchors.fill: parent
-                spacing: 6
+                Layout.fillWidth: true
+                spacing: 4
 
                 Label {
-                    text: qsTr("把现有图解轻松整理成步骤")
+                    Layout.fillWidth: true
+                    text: card.text
+                    color: AppTheme.textPrimary
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
-                    color: AppTheme.primaryDark
+                    wrapMode: Text.WordWrap
                 }
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("支持常见的 R、Rnd 和纯数字圈号写法")
-                    wrapMode: Text.WordWrap
+                    text: card.description
                     color: AppTheme.textSecondary
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
                 }
+            }
+
+            Image {
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
+                source: "../assets/icons/chevron.svg"
+                sourceSize: Qt.size(24, 24)
+                fillMode: Image.PreserveAspectFit
             }
         }
 
-        PrimaryButton {
+        background: Rectangle {
+            radius: AppTheme.radiusMedium
+            color: card.down ? AppTheme.surfaceAccent : AppTheme.surface
+            border.width: 1
+            border.color: AppTheme.outline
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: AppTheme.spaceLarge
+
+        PageTitle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            text: qsTr("从粘贴文本创建")
-            onClicked: root.pasteTextRequested()
+            title: qsTr("新建图解")
+            subtitle: ""
+            onBackRequested: root.backRequested()
         }
 
-        SoftButton {
+        ScrollView {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            text: qsTr("按步骤新建")
-            onClicked: root.stepByStepRequested()
-        }
-
-        SoftButton {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            text: qsTr("从图片识别文字")
-            onClicked: root.imageRecognitionRequested()
-        }
-
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("首版使用本地 OCR，识别结果可修改后再检查格式。")
-            wrapMode: Text.WordWrap
-            color: AppTheme.textSecondary
-        }
-
-        Item {
             Layout.fillHeight: true
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                width: Math.min(parent.width, 520)
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: AppTheme.spaceMedium
+
+                CreateMethodCard {
+                    text: qsTr("粘贴文本")
+                    description: qsTr("一次粘贴完整图解，自动拆分步骤")
+                    iconSource: "../assets/icons/text.svg"
+                    onClicked: root.pasteTextRequested()
+                }
+
+                CreateMethodCard {
+                    text: qsTr("按步骤新建")
+                    description: qsTr("从空白开始，逐条建立图解")
+                    iconSource: "../assets/icons/plus.svg"
+                    onClicked: root.stepByStepRequested()
+                }
+
+                CreateMethodCard {
+                    text: qsTr("图片识别")
+                    description: qsTr("从照片中识别文字，再人工复查")
+                    iconSource: "../assets/icons/image.svg"
+                    onClicked: root.imageRecognitionRequested()
+                }
+            }
         }
     }
 }

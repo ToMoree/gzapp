@@ -19,6 +19,7 @@ ApplicationWindow {
     readonly property int historyPage: 10
     property int editorReturnPage: homePage
     property bool qaRouteApplied: false
+    property bool detailEditBlocked: false
 
     width: 390
     height: 844
@@ -44,7 +45,9 @@ ApplicationWindow {
         }
     }
     function openDetail(patternId) {
-        if (appController.patternEditorViewModel.load(patternId)) {
+        if (appController.homeViewModel.load()
+                && appController.patternEditorViewModel.load(patternId)) {
+            root.detailEditBlocked = appController.homeViewModel.patternHasProject(patternId)
             appController.completionHistoryViewModel.load(patternId)
             pageStack.currentIndex = root.detailPage
         }
@@ -93,7 +96,10 @@ ApplicationWindow {
             if (patternId.length > 0) appController.patternEditorViewModel.load(patternId)
             else appController.patternEditorViewModel.createNew()
             pageStack.currentIndex = editorPage
-        } else if (patternId.length > 0 && appController.patternEditorViewModel.load(patternId)) {
+        } else if (patternId.length > 0
+                   && appController.homeViewModel.load()
+                   && appController.patternEditorViewModel.load(patternId)) {
+            root.detailEditBlocked = appController.homeViewModel.patternHasProject(patternId)
             appController.completionHistoryViewModel.load(patternId)
             if (route === "share") pageStack.currentIndex = sharePage
             else if (route === "history") pageStack.currentIndex = historyPage
@@ -159,7 +165,7 @@ ApplicationWindow {
             PatternDetailPage {
                 viewModel: appController.patternEditorViewModel
                 historyViewModel: appController.completionHistoryViewModel
-                editBlocked: appController.homeViewModel.patternHasProject(appController.patternEditorViewModel.patternId)
+                editBlocked: root.detailEditBlocked
                 onBackRequested: root.refreshAndShow(root.libraryPage)
                 onEditRequested: { root.editorReturnPage=root.detailPage; pageStack.currentIndex=root.editorPage }
                 onStartRequested: function(patternId) {

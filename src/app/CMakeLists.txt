@@ -47,6 +47,8 @@ set(gz_app_resource_files
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/user.svg"
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/back.svg"
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/plus.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/text.svg"
+    "${PROJECT_SOURCE_DIR}/qml/assets/icons/image.svg"
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/chevron.svg"
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/clock.svg"
     "${PROJECT_SOURCE_DIR}/qml/assets/icons/play.svg"

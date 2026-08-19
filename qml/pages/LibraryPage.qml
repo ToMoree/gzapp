@@ -68,11 +68,30 @@ Page {
                 height: grid.cellHeight
 
                 SoftCard {
+                    id: cardSurface
                     anchors.fill: parent
                     anchors.margins: 6
                     padding: 0
+                    verticalPadding: 0
                     clip: true
-                    TextureCover { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 126; radius: 0; imageSource: card.coverUrl; tint: ["#81986B", "#C5A474", "#A89BBC", "#BD7D78"][card.index % 4] }
+                    Item {
+                        id: coverViewport
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 134
+                        clip: true
+
+                        TextureCover {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: coverViewport.height + cardSurface.cornerRadius
+                            radius: cardSurface.cornerRadius
+                            imageSource: card.coverUrl
+                            tint: ["#81986B", "#C5A474", "#A89BBC", "#BD7D78"][card.index % 4]
+                        }
+                    }
                     ColumnLayout {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         anchors.margins: 12
