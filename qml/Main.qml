@@ -202,9 +202,9 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.leftMargin: Math.max(18, (parent.width - 430) / 2)
                 anchors.rightMargin: Math.max(18, (parent.width - 430) / 2)
-                NavIconButton { Layout.fillWidth: true; text: qsTr("图解库"); iconSource: "assets/icons/library.svg"; selected: pageStack.currentIndex===root.libraryPage; onClicked: root.refreshAndShow(root.libraryPage) }
-                NavIconButton { Layout.fillWidth: true; text: qsTr("主页"); iconSource: "assets/icons/home.svg"; selected: pageStack.currentIndex===root.homePage; onClicked: root.refreshAndShow(root.homePage) }
-                NavIconButton { Layout.fillWidth: true; text: qsTr("我的"); iconSource: "assets/icons/user.svg"; selected: pageStack.currentIndex===root.minePage; onClicked: pageStack.currentIndex=root.minePage }
+                NavIconButton { Layout.fillWidth: true; text: qsTr("图解库"); iconSource: Qt.resolvedUrl("assets/icons/library.svg"); selected: pageStack.currentIndex===root.libraryPage; onClicked: root.refreshAndShow(root.libraryPage) }
+                NavIconButton { Layout.fillWidth: true; text: qsTr("主页"); iconSource: Qt.resolvedUrl("assets/icons/home.svg"); selected: pageStack.currentIndex===root.homePage; onClicked: root.refreshAndShow(root.homePage) }
+                NavIconButton { Layout.fillWidth: true; text: qsTr("我的"); iconSource: Qt.resolvedUrl("assets/icons/user.svg"); selected: pageStack.currentIndex===root.minePage; onClicked: pageStack.currentIndex=root.minePage }
             }
         }
     }

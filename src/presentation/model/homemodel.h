@@ -8,7 +8,10 @@
 #include <QtTypes>
 #include <QUrl>
 
-namespace gz::application { class PatternImageService; }
+namespace gz::application {
+class CompletionHistoryService;
+class PatternImageService;
+}
 
 namespace gz::presentation {
 
@@ -65,6 +68,9 @@ struct PatternSummaryItem
     QStringList yarnColors;
     QString notes;
     QUrl coverUrl;
+    QString stitchText;
+    bool inProgress = false;
+    int completionCount = 0;
 
     bool operator==(const PatternSummaryItem &) const = default;
 };
@@ -74,7 +80,8 @@ class HomeModel
 public:
     HomeModel(application::PatternService &patternService,
               ProjectExecutionModel &projectModel,
-              application::PatternImageService *imageService = nullptr);
+              application::PatternImageService *imageService = nullptr,
+              application::CompletionHistoryService *historyService = nullptr);
 
     [[nodiscard]] HomeRoute route() const noexcept;
     [[nodiscard]] const QList<PatternSummaryItem> &patterns() const noexcept;
@@ -95,6 +102,7 @@ private:
     application::PatternService &m_patternService;
     ProjectExecutionModel &m_projectModel;
     application::PatternImageService *m_imageService = nullptr;
+    application::CompletionHistoryService *m_historyService = nullptr;
     HomeRoute m_route = HomeRoute::Home;
     QList<PatternSummaryItem> m_patterns;
     QList<ProjectSummaryItem> m_projects;

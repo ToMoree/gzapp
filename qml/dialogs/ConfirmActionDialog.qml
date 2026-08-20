@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 Dialog {
     id: root
@@ -13,8 +14,9 @@ Dialog {
     width: Math.min(360, parent.width - AppTheme.spaceLarge * 2)
     modal: true
     padding: AppTheme.spaceLarge
-    standardButtons: Dialog.Cancel
     title: qsTr("请确认")
+    onAccepted: root.acceptedAction()
+    onRejected: root.rejectedAction()
 
     background: Rectangle {
         color: AppTheme.surface
@@ -29,24 +31,27 @@ Dialog {
         color: AppTheme.textPrimary
     }
 
-    footer: DialogButtonBox {
-        SoftButton {
-            text: qsTr("取消")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
+    footer: Item {
+        implicitHeight: 72
 
-        PrimaryButton {
-            text: root.confirmText
-            DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: AppTheme.spaceLarge
+            anchors.rightMargin: AppTheme.spaceLarge
+            anchors.bottomMargin: AppTheme.spaceMedium
+            spacing: AppTheme.spaceSmall
 
-        onAccepted: {
-            root.close();
-            root.acceptedAction();
-        }
-        onRejected: {
-            root.close();
-            root.rejectedAction();
+            SoftButton {
+                Layout.fillWidth: true
+                text: qsTr("取消")
+                onClicked: root.reject()
+            }
+
+            PrimaryButton {
+                Layout.fillWidth: true
+                text: root.confirmText
+                onClicked: root.accept()
+            }
         }
     }
 }

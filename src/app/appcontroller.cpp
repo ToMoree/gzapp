@@ -259,7 +259,8 @@ bool AppController::initializeDependencies()
     m_textImportModel = std::make_unique<gz::presentation::TextImportModel>(
             *m_textParser, *m_patternEditorModel);
     m_homeModel = std::make_unique<gz::presentation::HomeModel>(
-            *m_patternService, *m_projectModel, m_patternImageService.get());
+            *m_patternService, *m_projectModel, m_patternImageService.get(),
+            m_completionHistoryService.get());
     m_projectViewModel =
             std::make_unique<gz::presentation::ProjectExecutionViewModel>(*m_projectModel);
     m_patternEditorViewModel =

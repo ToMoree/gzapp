@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 Page {
@@ -76,11 +77,27 @@ Page {
             }
         }
 
-        background: Rectangle {
-            radius: AppTheme.radiusMedium
-            color: card.down ? AppTheme.surfaceAccent : AppTheme.surface
-            border.width: 1
-            border.color: AppTheme.outline
+        background: Item {
+            RectangularShadow {
+                anchors.fill: methodSurface
+                color: AppTheme.shadow
+                opacity: card.down ? AppTheme.cardShadowOpacity * 0.6 : AppTheme.cardShadowOpacity
+                offset.y: card.down ? 2 : AppTheme.shadowOffsetY
+                radius: AppTheme.radiusMedium
+                blur: card.down ? 9 : AppTheme.shadowBlur
+                spread: -2
+                cached: true
+            }
+
+            Rectangle {
+                id: methodSurface
+
+                anchors.fill: parent
+                radius: AppTheme.radiusMedium
+                color: card.down ? AppTheme.surfaceAccent : AppTheme.surface
+                border.width: 1
+                border.color: AppTheme.outline
+            }
         }
     }
 

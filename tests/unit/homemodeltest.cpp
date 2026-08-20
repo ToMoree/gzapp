@@ -1,6 +1,8 @@
 #include "presentation/model/homemodel.h"
 
+#include "application/completionhistoryservice.h"
 #include "database/sp_call/activeprojectrepository.h"
+#include "database/sp_call/completionsummaryrepository.h"
 #include "database/sp_call/patternrepository.h"
 
 #include <QtTest>
@@ -10,7 +12,9 @@
 
 using gz::application::PatternService;
 using gz::application::ProjectService;
+using gz::application::CompletionHistoryService;
 using gz::database::ActiveProjectRepository;
+using gz::database::CompletionSummaryRepository;
 using gz::database::DatabaseErrorCode;
 using gz::database::DatabaseValueResult;
 using gz::database::DatabaseWriteResult;
@@ -165,17 +169,33 @@ public:
     }
 };
 
+class FakeCompletionSummaryRepository final : public CompletionSummaryRepository
+{
+public:
+    mutable QHash<QString, QList<gz::domain::CompletionSummary>> stored;
+
+    DatabaseValueResult<QList<gz::domain::CompletionSummary>> loadForPattern(
+        const QString &patternId) const override
+    {
+        return DatabaseValueResult<QList<gz::domain::CompletionSummary>>::succeeded(
+            stored.value(patternId));
+    }
+};
+
 struct ModelFixture
 {
     FakePatternRepository patternRepository;
     FakeProjectRepository projectRepository;
+    FakeCompletionSummaryRepository completionRepository;
     PatternService patternService{patternRepository, [] { return 100; }};
     ProjectService projectService{patternRepository,
                                   projectRepository,
                                   [] { return 100; },
                                   [] { return QStringLiteral("project-1"); }};
+    CompletionHistoryService completionHistoryService{completionRepository};
     ProjectExecutionModel projectModel{projectService};
-    HomeModel homeModel{patternService, projectModel};
+    HomeModel homeModel{patternService, projectModel, nullptr,
+                        &completionHistoryService};
 };
 
 } // namespace
@@ -191,6 +211,7 @@ private slots:
     void startAndLocalNavigationPreserveActiveProject();
     void invalidStartAndFailedRemoveKeepHomeState();
     void continuePatternUsesItsExistingProject();
+    void loadPublishesCompletionAndInProgressStates();
 };
 
 void HomeModelTest::loadWithoutActiveProjectShowsPatternSummaries()
@@ -219,6 +240,26 @@ void HomeModelTest::loadWithActiveProjectSelectsProjectRoute()
     QCOMPARE(fixture.homeModel.route(), HomeRoute::Home);
     QVERIFY(fixture.homeModel.hasActiveProject());
     QCOMPARE(fixture.homeModel.projects().size(), 1);
+}
+
+void HomeModelTest::loadPublishesCompletionAndInProgressStates()
+{
+    ModelFixture fixture;
+    fixture.completionRepository.stored.insert(
+        QStringLiteral("ready-pattern"),
+        {{QStringLiteral("summary-1"), QStringLiteral("ready-pattern"), 90, 5000}});
+    QVERIFY(fixture.projectModel.start(QStringLiteral("ready-pattern")).isSuccess());
+
+    const auto result = fixture.homeModel.load();
+
+    QVERIFY(result.isSuccess());
+    QCOMPARE(fixture.homeModel.patterns().size(), 2);
+    const auto &ready = fixture.homeModel.patterns().first();
+    QVERIFY(ready.inProgress);
+    QCOMPARE(ready.completionCount, 1);
+    QVERIFY(ready.stitchText.contains(QStringLiteral("第一步")));
+    QVERIFY(!fixture.homeModel.patterns().last().inProgress);
+    QCOMPARE(fixture.homeModel.patterns().last().completionCount, 0);
 }
 
 void HomeModelTest::loadFailureKeepsPublishedState()

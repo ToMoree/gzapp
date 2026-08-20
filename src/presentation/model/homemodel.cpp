@@ -1,5 +1,6 @@
 #include "presentation/model/homemodel.h"
 
+#include "application/completionhistoryservice.h"
 #include "application/patternimageservice.h"
 
 #include <algorithm>
@@ -11,6 +12,19 @@ namespace {
 HomeModelResult failed(database::DatabaseError error)
 {
     return {HomeModelOutcome::Failed, std::move(error)};
+}
+
+QString stitchText(const domain::Pattern &pattern)
+{
+    QStringList parts;
+    for (const domain::Round &round : pattern.rounds) {
+        for (const domain::Step &step : round.steps) {
+            if (!step.instruction.trimmed().isEmpty()) {
+                parts.append(step.instruction);
+            }
+        }
+    }
+    return parts.join(QLatin1Char('\n'));
 }
 
 QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns,
@@ -31,7 +45,8 @@ QList<PatternSummaryItem> summaries(const QList<domain::Pattern> &patterns,
                       pattern.notes,
                       imageService && !pattern.imageCards.isEmpty()
                               ? imageService->localUrl(pattern.imageCards.first().localAssetKey)
-                              : QUrl{}});
+                              : QUrl{},
+                      stitchText(pattern)});
     }
     return items;
 }
@@ -65,14 +80,27 @@ QList<ProjectSummaryItem> projectSummaries(const QList<domain::ActiveProject> &p
     return items;
 }
 
+void updateInProgressFlags(QList<PatternSummaryItem> &patterns,
+                           const QList<ProjectSummaryItem> &projects)
+{
+    for (PatternSummaryItem &item : patterns) {
+        item.inProgress = std::any_of(
+            projects.cbegin(), projects.cend(), [&item](const auto &project) {
+                return project.patternId == item.patternId;
+            });
+    }
+}
+
 } // namespace
 
 HomeModel::HomeModel(application::PatternService &patternService,
                      ProjectExecutionModel &projectModel,
-                     application::PatternImageService *imageService)
+                     application::PatternImageService *imageService,
+                     application::CompletionHistoryService *historyService)
     : m_patternService(patternService)
     , m_projectModel(projectModel)
     , m_imageService(imageService)
+    , m_historyService(historyService)
 {
 }
 
@@ -124,8 +152,21 @@ HomeModelResult HomeModel::load()
 
     const auto projectsResult = m_projectModel.loadAll();
     if (!projectsResult.isSuccess()) return failed(std::move(projectsResult.error));
-    m_patterns = summaries(*patternsResult.value, m_imageService);
-    m_projects = projectSummaries(*projectsResult.value, m_imageService);
+    QList<PatternSummaryItem> patternItems = summaries(*patternsResult.value, m_imageService);
+    QList<ProjectSummaryItem> projectItems =
+        projectSummaries(*projectsResult.value, m_imageService);
+    updateInProgressFlags(patternItems, projectItems);
+    for (PatternSummaryItem &item : patternItems) {
+        if (m_historyService) {
+            auto historyResult = m_historyService->load(item.patternId);
+            if (!historyResult.isSuccess()) {
+                return failed(std::move(historyResult.error));
+            }
+            item.completionCount = static_cast<int>(historyResult.value->size());
+        }
+    }
+    m_patterns = std::move(patternItems);
+    m_projects = std::move(projectItems);
     m_route = HomeRoute::Home;
     return {HomeModelOutcome::Loaded, {}};
 }
@@ -139,6 +180,7 @@ HomeModelResult HomeModel::startProject(const QString &patternId)
     const auto projectsResult = m_projectModel.loadAll();
     if (!projectsResult.isSuccess()) return failed(std::move(projectsResult.error));
     m_projects = projectSummaries(*projectsResult.value, m_imageService);
+    updateInProgressFlags(m_patterns, m_projects);
     m_route = HomeRoute::Project;
     return {HomeModelOutcome::ProjectStarted, {}};
 }

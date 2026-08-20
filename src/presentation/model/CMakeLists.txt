@@ -1,6 +1,8 @@
 qt_add_library(gz_presentation_model STATIC
     homemodel.cpp
     homemodel.h
+    patternlibraryfiltermodel.cpp
+    patternlibraryfiltermodel.h
     patterneditormodel.cpp
     patterneditormodel.h
     patternsummarylistmodel.cpp

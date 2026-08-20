@@ -12,7 +12,9 @@ Page {
     signal continueActiveRequested
     signal continueProjectRequested(string projectId)
 
-    background: Rectangle { color: AppTheme.canvas }
+    background: Rectangle {
+        color: AppTheme.canvas
+    }
 
     Flickable {
         anchors.fill: parent
@@ -27,7 +29,9 @@ Page {
             width: Math.min(parent.width - 40, 680)
             spacing: 20
 
-            Item { Layout.preferredHeight: 8 }
+            Item {
+                Layout.preferredHeight: 8
+            }
 
             Label {
                 text: "gzapp"
@@ -50,7 +54,11 @@ Page {
                 font.pixelSize: 13
             }
 
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: AppTheme.outline }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: AppTheme.outline
+            }
 
             Label {
                 text: qsTr("上次制作")
@@ -64,6 +72,7 @@ Page {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.viewModel && root.viewModel.hasActiveProject ? 164 : 220
                 fillColor: AppTheme.surface
+                elevated: true
                 padding: 14
 
                 RowLayout {
@@ -109,7 +118,11 @@ Page {
                                     height: parent.height
                                     radius: parent.radius
                                     color: AppTheme.primary
-                                    Behavior on width { NumberAnimation { duration: 220 } }
+                                    Behavior on width {
+                                        NumberAnimation {
+                                            duration: 220
+                                        }
+                                    }
                                 }
                             }
                             Label {
@@ -120,8 +133,17 @@ Page {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            Label { Layout.fillWidth: true; text: qsTr("已自动保存"); color: AppTheme.textSecondary; font.pixelSize: 11 }
-                            PrimaryButton { text: qsTr("继续"); implicitWidth: 82; onClicked: root.continueActiveRequested() }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("已自动保存")
+                                color: AppTheme.textSecondary
+                                font.pixelSize: 11
+                            }
+                            PrimaryButton {
+                                text: qsTr("继续")
+                                implicitWidth: 82
+                                onClicked: root.continueActiveRequested()
+                            }
                         }
                     }
                 }
@@ -131,10 +153,31 @@ Page {
                     width: Math.min(parent.width - 32, 300)
                     spacing: 8
                     visible: !root.viewModel || !root.viewModel.hasActiveProject
-                    Image { Layout.alignment: Qt.AlignHCenter; source: "../assets/gzapp/empty-crochet.svg"; sourceSize.width: 88; sourceSize.height: 62 }
-                    Label { Layout.alignment: Qt.AlignHCenter; text: qsTr("还没有进行中的制作"); color: AppTheme.textPrimary; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; text: qsTr("新建或从图解库选一份图解开始。"); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: AppTheme.textSecondary }
-                    SoftButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("新建图解"); onClicked: root.createRequested() }
+                    Image {
+                        Layout.alignment: Qt.AlignHCenter
+                        source: "../assets/gzapp/empty-crochet.svg"
+                        sourceSize.width: 88
+                        sourceSize.height: 62
+                    }
+                    Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("还没有进行中的制作")
+                        color: AppTheme.textPrimary
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("新建或从图解库选一份图解开始。")
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: AppTheme.textSecondary
+                    }
+                    SoftButton {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("新建图解")
+                        onClicked: root.createRequested()
+                    }
                 }
             }
 
@@ -156,7 +199,11 @@ Page {
                     onClicked: root.createRequested()
                     icon.source: "../assets/icons/plus.svg"
                     display: AbstractButton.TextUnderIcon
-                    background: Rectangle { color: AppTheme.surfaceAccent; border.color: "#D8DFCD"; radius: 14 }
+                    background: Rectangle {
+                        color: AppTheme.surfaceAccent
+                        border.color: "#D8DFCD"
+                        radius: 14
+                    }
                 }
             }
 
@@ -166,14 +213,37 @@ Page {
                 visible: root.viewModel && root.viewModel.projectCount === 0
                 onClicked: root.createRequested()
                 contentItem: RowLayout {
-                    Image { source: "../assets/icons/plus.svg"; sourceSize.width: 26; sourceSize.height: 26 }
-                    ColumnLayout { Layout.fillWidth: true; spacing: 2
-                        Label { text: qsTr("创建你的图解"); color: AppTheme.textPrimary; font.pixelSize: 16; font.weight: Font.DemiBold }
-                        Label { text: qsTr("粘贴文本、逐步录入或图片识别"); color: AppTheme.textSecondary; font.pixelSize: 11 }
+                    Image {
+                        source: "../assets/icons/plus.svg"
+                        sourceSize.width: 26
+                        sourceSize.height: 26
                     }
-                    Image { source: "../assets/icons/chevron.svg"; sourceSize.width: 20; sourceSize.height: 20 }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label {
+                            text: qsTr("创建你的图解")
+                            color: AppTheme.textPrimary
+                            font.pixelSize: 16
+                            font.weight: Font.DemiBold
+                        }
+                        Label {
+                            text: qsTr("粘贴文本、逐步录入或图片识别")
+                            color: AppTheme.textSecondary
+                            font.pixelSize: 11
+                        }
+                    }
+                    Image {
+                        source: "../assets/icons/chevron.svg"
+                        sourceSize.width: 20
+                        sourceSize.height: 20
+                    }
                 }
-                background: Rectangle { color: AppTheme.surface; border.color: "#D8DFCD"; radius: 16 }
+                background: Rectangle {
+                    color: AppTheme.surface
+                    border.color: "#D8DFCD"
+                    radius: 16
+                }
             }
 
             ListView {
@@ -199,24 +269,69 @@ Page {
                     RowLayout {
                         anchors.fill: parent
                         spacing: 12
-                        TextureCover { Layout.preferredWidth: 78; Layout.preferredHeight: 80; imageSource: pausedItem.coverUrl; tint: pausedItem.index % 2 ? "#C5A474" : "#81986B" }
+                        TextureCover {
+                            Layout.preferredWidth: 78
+                            Layout.preferredHeight: 80
+                            imageSource: pausedItem.coverUrl
+                            tint: pausedItem.index % 2 ? "#C5A474" : "#81986B"
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 5
-                            Label { Layout.fillWidth: true; text: pausedItem.patternName; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold; color: AppTheme.textPrimary }
-                            Label { Layout.fillWidth: true; text: pausedItem.currentInstruction; elide: Text.ElideRight; color: AppTheme.textSecondary; font.pixelSize: 11 }
+                            Label {
+                                Layout.fillWidth: true
+                                text: pausedItem.patternName
+                                elide: Text.ElideRight
+                                font.pixelSize: 17
+                                font.weight: Font.DemiBold
+                                color: AppTheme.textPrimary
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: pausedItem.currentInstruction
+                                elide: Text.ElideRight
+                                color: AppTheme.textSecondary
+                                font.pixelSize: 11
+                            }
                             RowLayout {
                                 Layout.fillWidth: true
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: "#ECEAE1"; Rectangle { width: parent.width * pausedItem.progressPercent / 100; height: parent.height; radius: 3; color: AppTheme.primary } }
-                                Label { text: pausedItem.progressPercent + "%"; color: AppTheme.primaryDark; font.pixelSize: 11 }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 6
+                                    radius: 3
+                                    color: "#ECEAE1"
+                                    Rectangle {
+                                        width: parent.width * pausedItem.progressPercent / 100
+                                        height: parent.height
+                                        radius: 3
+                                        color: AppTheme.primary
+                                    }
+                                }
+                                Label {
+                                    text: pausedItem.progressPercent + "%"
+                                    color: AppTheme.primaryDark
+                                    font.pixelSize: 11
+                                }
                             }
                         }
-                        Button { implicitWidth: 48; implicitHeight: 48; icon.source: "../assets/icons/chevron.svg"; Accessible.name: qsTr("继续制作 %1").arg(pausedItem.patternName); flat: true; onClicked: root.continueProjectRequested(pausedItem.projectId) }
+                        Button {
+                            implicitWidth: 48
+                            implicitHeight: 48
+                            icon.source: "../assets/icons/chevron.svg"
+                            Accessible.name: qsTr("继续制作 %1").arg(pausedItem.patternName)
+                            flat: true
+                            onClicked: root.continueProjectRequested(pausedItem.projectId)
+                        }
                     }
-                    Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: AppTheme.outline }
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: AppTheme.outline
+                    }
                 }
             }
-
         }
     }
 }

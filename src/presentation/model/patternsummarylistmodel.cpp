@@ -46,6 +46,12 @@ QVariant PatternSummaryListModel::data(const QModelIndex &index, int role) const
         return item.notes;
     case CoverUrlRole:
         return item.coverUrl;
+    case StitchTextRole:
+        return item.stitchText;
+    case InProgressRole:
+        return item.inProgress;
+    case CompletionCountRole:
+        return item.completionCount;
     default:
         return {};
     }
@@ -65,6 +71,9 @@ QHash<int, QByteArray> PatternSummaryListModel::roleNames() const
         {YarnColorsRole, QByteArrayLiteral("yarnColors")},
         {NotesRole, QByteArrayLiteral("notes")},
         {CoverUrlRole, QByteArrayLiteral("coverUrl")},
+        {StitchTextRole, QByteArrayLiteral("stitchText")},
+        {InProgressRole, QByteArrayLiteral("inProgress")},
+        {CompletionCountRole, QByteArrayLiteral("completionCount")},
     };
 }
 

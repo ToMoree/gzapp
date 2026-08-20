@@ -1,6 +1,7 @@
 #pragma once
 
 #include "presentation/model/homemodel.h"
+#include "presentation/model/patternlibraryfiltermodel.h"
 #include "presentation/model/patternsummarylistmodel.h"
 #include "presentation/model/projectsummarylistmodel.h"
 
@@ -27,6 +28,7 @@ class HomeViewModel : public QObject
     Q_PROPERTY(QUrl activeCoverUrl READ activeCoverUrl NOTIFY projectsChanged FINAL)
     Q_PROPERTY(QAbstractItemModel *projects READ projects CONSTANT FINAL)
     Q_PROPERTY(QAbstractItemModel *patterns READ patterns CONSTANT FINAL)
+    Q_PROPERTY(QAbstractItemModel *libraryPatterns READ libraryPatterns CONSTANT FINAL)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged FINAL)
 
 public:
@@ -50,6 +52,7 @@ public:
     [[nodiscard]] QUrl activeCoverUrl() const;
     [[nodiscard]] QAbstractItemModel *projects() noexcept;
     [[nodiscard]] QAbstractItemModel *patterns() noexcept;
+    [[nodiscard]] QAbstractItemModel *libraryPatterns() noexcept;
     [[nodiscard]] QString errorMessage() const;
 
     Q_INVOKABLE bool load();
@@ -79,6 +82,7 @@ private:
 
     HomeModel &m_model;
     PatternSummaryListModel m_patterns;
+    PatternLibraryFilterModel m_libraryPatterns;
     ProjectSummaryListModel m_projects;
     Route m_route = Route::Home;
     bool m_busy = false;

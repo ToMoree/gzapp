@@ -28,8 +28,8 @@ This directory is the project's source of truth for product and engineering deci
 | Document | Status |
 | --- | --- |
 | `product.md` | Interaction v0.2 product scope accepted, v1.1 |
-| `requirements.md` | Interaction v0.2 product behavior accepted, v1.0 |
-| `user_flows.md` | Multi-project and redesigned navigation flows accepted, v0.8 |
+| `requirements.md` | Interaction v0.2 product behavior accepted, v1.1 |
+| `user_flows.md` | Multi-project and redesigned navigation flows accepted, v0.9 |
 | `architecture.md` | Interaction v0.2 architecture migration accepted, v1.9 |
 | `data_model.md` | Schema v3 multi-project migration implemented, v0.9 |
 | `coding_rules.md` | Accepted, database base hardening rules added, v0.3 |

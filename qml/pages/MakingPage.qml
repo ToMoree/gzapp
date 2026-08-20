@@ -39,15 +39,21 @@ Page {
         anchors.fill: parent
         spacing: 0
 
-        Row {
+        Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 12
             Layout.bottomMargin: 8
-            padding: 4
-            spacing: 2
-            Rectangle { anchors.fill: parent; z: -1; radius: 12; color: "#E7E9DF" }
-            Button { width: 78; height: 36; text: qsTr("简约"); flat: true; onClicked: root.viewModel.setDetailedMode(false); background: Rectangle { radius: 9; color: !root.viewModel || !root.viewModel.detailedMode ? AppTheme.surface : "transparent" } }
-            Button { width: 78; height: 36; text: qsTr("详细"); flat: true; onClicked: root.viewModel.setDetailedMode(true); background: Rectangle { radius: 9; color: root.viewModel && root.viewModel.detailedMode ? AppTheme.surface : "transparent" } }
+            implicitWidth: modeRow.implicitWidth + 8
+            implicitHeight: modeRow.implicitHeight + 8
+
+            Rectangle { anchors.fill: parent; radius: 12; color: "#E7E9DF" }
+            Row {
+                id: modeRow
+                anchors.centerIn: parent
+                spacing: 2
+                Button { width: 78; height: 36; text: qsTr("简约"); flat: true; onClicked: root.viewModel.setDetailedMode(false); background: Rectangle { radius: 9; color: !root.viewModel || !root.viewModel.detailedMode ? AppTheme.surface : "transparent" } }
+                Button { width: 78; height: 36; text: qsTr("详细"); flat: true; onClicked: root.viewModel.setDetailedMode(true); background: Rectangle { radius: 9; color: root.viewModel && root.viewModel.detailedMode ? AppTheme.surface : "transparent" } }
+            }
         }
 
         ColumnLayout {

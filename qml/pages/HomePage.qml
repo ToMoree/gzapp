@@ -52,6 +52,7 @@ Page {
             visible: root.viewModel && root.viewModel.hasActiveProject
             fillColor: AppTheme.surfaceAccent
             outlineColor: "#DDE8CF"
+            elevated: true
 
             RowLayout {
                 anchors.fill: parent
@@ -128,6 +129,7 @@ Page {
 
             delegate: SoftCard {
                 id: patternCard
+                elevated: true
 
                 required property string patternId
                 required property string name

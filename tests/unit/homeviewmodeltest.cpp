@@ -25,6 +25,8 @@ using gz::domain::Pattern;
 using gz::domain::PatternStatus;
 using gz::presentation::HomeModel;
 using gz::presentation::HomeViewModel;
+using gz::presentation::PatternLibraryFilterModel;
+using gz::presentation::PatternSummaryItem;
 using gz::presentation::PatternSummaryListModel;
 using gz::presentation::ProjectExecutionModel;
 
@@ -198,6 +200,7 @@ private slots:
     void startAndNavigationPublishRouteAndActiveProject();
     void removeUpdatesListAfterModelSuccess();
     void failureKeepsPublishedStateAndExposesError();
+    void libraryFiltersSearchAndProjectStates();
 };
 
 void HomeViewModelTest::initialPropertiesAreStable()
@@ -211,6 +214,56 @@ void HomeViewModelTest::initialPropertiesAreStable()
     QCOMPARE(fixture.viewModel.property("patternCount").toInt(), 0);
     QVERIFY(fixture.viewModel.property("errorMessage").toString().isEmpty());
     QVERIFY(fixture.viewModel.patterns() != nullptr);
+    QVERIFY(fixture.viewModel.libraryPatterns() != nullptr);
+}
+
+void HomeViewModelTest::libraryFiltersSearchAndProjectStates()
+{
+    PatternSummaryListModel source;
+    PatternSummaryItem ongoing;
+    ongoing.patternId = QStringLiteral("ongoing");
+    ongoing.name = QStringLiteral("水獭宝宝");
+    ongoing.stitchText = QStringLiteral("R1 短针六次");
+    ongoing.inProgress = true;
+
+    PatternSummaryItem completed;
+    completed.patternId = QStringLiteral("completed");
+    completed.name = QStringLiteral("Sunflower");
+    completed.stitchText = QStringLiteral("长针和锁针");
+    completed.completionCount = 2;
+
+    PatternSummaryItem repeated;
+    repeated.patternId = QStringLiteral("repeated");
+    repeated.name = QStringLiteral("奶油杯垫");
+    repeated.stitchText = QStringLiteral("短针");
+    repeated.inProgress = true;
+    repeated.completionCount = 1;
+
+    QVERIFY(source.replaceItems({ongoing, completed, repeated}));
+    PatternLibraryFilterModel filter(source);
+
+    QCOMPARE(filter.allCount(), 3);
+    QCOMPARE(filter.inProgressCount(), 2);
+    QCOMPARE(filter.completedCount(), 2);
+    QCOMPARE(filter.rowCount(), 3);
+
+    filter.setSearchText(QStringLiteral("sunFLOWER"));
+    QCOMPARE(filter.rowCount(), 1);
+    QCOMPARE(filter.index(0, 0).data(PatternSummaryListModel::PatternIdRole),
+             QStringLiteral("completed"));
+
+    filter.setSearchText(QStringLiteral("短针"));
+    QCOMPARE(filter.rowCount(), 2);
+    filter.setFilterIndex(static_cast<int>(PatternLibraryFilterModel::Filter::Completed));
+    QCOMPARE(filter.rowCount(), 1);
+    QCOMPARE(filter.index(0, 0).data(PatternSummaryListModel::PatternIdRole),
+             QStringLiteral("repeated"));
+
+    filter.setSearchText({});
+    QCOMPARE(filter.rowCount(), 2);
+    filter.setFilterIndex(static_cast<int>(PatternLibraryFilterModel::Filter::InProgress));
+    QCOMPARE(filter.rowCount(), 2);
+    QCOMPARE(source.rowCount(), 3);
 }
 
 void HomeViewModelTest::loadPublishesListRolesAndSignals()

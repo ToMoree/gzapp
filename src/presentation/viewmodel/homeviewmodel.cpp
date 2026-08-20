@@ -17,6 +17,7 @@ HomeViewModel::HomeViewModel(HomeModel &model, QObject *parent)
     : QObject(parent)
     , m_model(model)
     , m_patterns(this)
+    , m_libraryPatterns(m_patterns, this)
     , m_projects(this)
 {
 }
@@ -55,6 +56,11 @@ QAbstractItemModel *HomeViewModel::projects() noexcept { return &m_projects; }
 QAbstractItemModel *HomeViewModel::patterns() noexcept
 {
     return &m_patterns;
+}
+
+QAbstractItemModel *HomeViewModel::libraryPatterns() noexcept
+{
+    return &m_libraryPatterns;
 }
 
 QString HomeViewModel::errorMessage() const

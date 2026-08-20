@@ -29,6 +29,9 @@ public:
         YarnColorsRole,
         NotesRole,
         CoverUrlRole,
+        StitchTextRole,
+        InProgressRole,
+        CompletionCountRole,
     };
     Q_ENUM(Role)
 
